@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { BoardSvg } from '../board/BoardSvg'
 import { ctrlThrough, dist } from '../board/geometry'
 import { makeView } from '../board/view'
@@ -17,6 +17,8 @@ import { BoardsSheet, ExerciseSheet, SettingsSheet } from './Sheets'
 import { FormationsSheet, RostersSheet } from './Teams'
 import { fileToAsset, pickImageFile } from '../export/images'
 import { ERASE, GROUP_LABEL, SELECT, TOOLS, ToolIcon, type Tool, type ToolGroup } from './tools'
+
+const View3D = lazy(() => import('../three/View3D'))
 
 type SheetId = 'boards' | 'settings' | 'notes' | 'export' | 'formations' | 'rosters'
 
@@ -59,6 +61,7 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters, o
   const [loop, setLoop] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [pdfPick, setPdfPick] = useState(false)
+  const [is3d, setIs3d] = useState(false)
   const [, force] = useState(0)
 
   // ------------------------------------------------------------ stato + annulla
@@ -168,6 +171,9 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters, o
   const positions = anim ? anim.positions : frame.positions
   const visibleFrameId = anim ? board.frames[anim.frameIndex].id : frame.id
   const ghosts = !playing && frameIndex > 0 ? board.frames[frameIndex - 1].positions : null
+  const seg = anim
+    ? { from: board.frames[anim.frameIndex].positions, to: board.frames[anim.frameIndex + 1]?.positions, progress: anim.progress }
+    : { from: frameIndex > 0 ? board.frames[frameIndex - 1].positions : undefined, to: frame.positions, progress: 1 }
 
   // ------------------------------------------------------------ interazione
   const svgRef = useRef<SVGSVGElement>(null)
@@ -426,7 +432,7 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters, o
   }
 
   // ------------------------------------------------------------ export
-  const doExport = async (kind: 'png' | 'video' | 'project' | 'pdf', tpl: PdfTemplate = 'session') => {
+  const doExport = async (kind: 'png' | 'video' | 'video3d' | 'project' | 'pdf', tpl: PdfTemplate = 'session') => {
     const name = safeName(`${project.name}-${board.name}`)
     try {
       if (kind === 'png') {
@@ -437,6 +443,11 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters, o
         setBusy('Creo il video… 0%')
         const res = await exportVideo(shown, (p) => setBusy(`Creo il video… ${Math.round(p * 100)}%`))
         await saveOrShare(res.blob, `${name}.${res.ext}`, board.name)
+      } else if (kind === 'video3d') {
+        setBusy('Creo il video 3D… 0%')
+        const [{ export3DVideo }, { lastCamera }] = await Promise.all([import('../three/video3d'), import('../three/View3D')])
+        const res = await export3DVideo(board, lastCamera.current, (p) => setBusy(`Creo il video 3D… ${Math.round(p * 100)}%`))
+        await saveOrShare(res.blob, `${name}-3D.${res.ext}`, board.name)
       } else if (kind === 'pdf') {
         setBusy('Creo il PDF… 0%')
         const blob = await exportPdf(projectRef.current, tpl, bi, (p) => setBusy(`Creo il PDF… ${Math.round(p * 100)}%`))
@@ -529,12 +540,20 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters, o
         <IconButton icon="redo" label="Ripeti" onClick={redo} disabled={!h.future.length} />
         <IconButton icon="field" label="Campo e squadre" onClick={() => setSheet('settings')} />
         <IconButton icon="notes" label="Scheda esercizio e seduta" onClick={() => setSheet('notes')} active={!!board.notes || !!board.exercise} />
+        <button className={`mode-btn ${is3d ? 'on' : ''}`} onClick={() => { setIs3d(!is3d); setSel(null) }} aria-label={is3d ? 'Torna alla vista 2D' : 'Vista 3D'} title={is3d ? 'Torna alla vista 2D' : 'Vista 3D'}>
+          {is3d ? '2D' : '3D'}
+        </button>
         <IconButton icon="present" label="Presenta" onClick={() => { setPlaying(false); onPresent(bi) }} />
         <IconButton icon="share" label="Esporta" onClick={() => setSheet('export')} />
       </header>
 
-      <main className="stage" ref={stageRef}>
-        <BoardSvg
+      <main className={`stage ${is3d ? 'is3d' : ''}`} ref={stageRef}>
+        {is3d && (
+          <Suspense fallback={<div className="view3d-loading">Carico la vista 3D…</div>}>
+            <View3D board={board} positions={positions} seg={seg} frameId={visibleFrameId} />
+          </Suspense>
+        )}
+        {!is3d && <BoardSvg
           board={shown}
           positions={positions}
           frameId={visibleFrameId}
@@ -548,8 +567,8 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters, o
             onPointerUp,
             onPointerCancel: onPointerUp,
           }}
-        />
-        {selectedExists && !playing && (
+        />}
+        {selectedExists && !playing && !is3d && (
           <PropsPanel
             board={board}
             selId={sel!}
@@ -567,7 +586,8 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters, o
         )}
       </main>
 
-      <nav className="toolbar" aria-label="Strumenti">
+      <nav className={`toolbar ${is3d ? 'disabled' : ''}`} aria-label="Strumenti">
+        {is3d && <div className="toolbar-note">Vista 3D: per modificare torna in 2D</div>}
         <div className="tool-head">
           {[SELECT, ERASE].map((t) => (
             <button key={t.id} className={`tool ${tool.id === t.id ? 'on' : ''}`} onClick={() => pickTool(t)} title={t.label} aria-label={t.label}>
@@ -666,6 +686,9 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters, o
               </button>
               <button className="btn block" onClick={() => doExport('video')} disabled={board.frames.length < 2 || !videoSupported()}>
                 🎬 Video dell’animazione <small>{board.frames.length < 2 ? 'serve più di un fotogramma' : videoSupported() ? `${(total / 1000).toFixed(1)}s` : 'non supportato qui'}</small>
+              </button>
+              <button className="btn block" onClick={() => doExport('video3d')} disabled={board.frames.length < 2 || !videoSupported()}>
+                🎥 Video 3D <small>{is3d ? 'con l’inquadratura attuale' : 'apri la vista 3D per scegliere l’inquadratura'}</small>
               </button>
               <button className="btn block" onClick={() => setPdfPick(true)}>
                 📄 Documento PDF <small>seduta, playbook o esercizio</small>

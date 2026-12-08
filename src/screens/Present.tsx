@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { BoardSvg } from '../board/BoardSvg'
 import { stateAt, totalDuration } from '../model/anim'
 import { INTENSITY_LABEL, PHASE_LABEL, equipmentSummary, playersSummary } from '../model/session'
 import type { Board, Project } from '../model/types'
 import { Icon } from '../ui/ui'
+
+const View3D = lazy(() => import('../three/View3D'))
 
 interface Props {
   project: Project
@@ -28,6 +30,7 @@ export function Present({ project, start, onClose }: Props) {
   const [penColor, setPenColor] = useState('#ffe066')
   const [strokes, setStrokes] = useState<Stroke[]>([])
   const [chrome, setChrome] = useState(true)
+  const [is3d, setIs3d] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const [portrait, setPortrait] = useState(false)
@@ -132,6 +135,7 @@ export function Present({ project, start, onClose }: Props) {
     return { x: e.clientX - r.left, y: e.clientY - r.top }
   }
   const onDown = (e: RPointerEvent) => {
+    if (is3d) return // in 3D i gesti ruotano la camera
     ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
     if (pen) {
       drawing.current = true
@@ -185,7 +189,19 @@ export function Present({ project, start, onClose }: Props) {
   return (
     <div className={`present ${chrome ? '' : 'bare'}`} ref={rootRef}>
       <div className="present-stage" ref={stageRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-        <BoardSvg board={board} positions={positions} frameId={frameId} ghosts={null} svgProps={{ className: 'present-svg' }} />
+        {is3d ? (
+          <Suspense fallback={<div className="view3d-loading">Carico la vista 3D…</div>}>
+            <View3D
+              board={raw}
+              positions={positions}
+              frameId={frameId}
+              compact
+              seg={anim ? { from: board.frames[anim.frameIndex].positions, to: board.frames[anim.frameIndex + 1]?.positions, progress: anim.progress } : { from: fi > 0 ? board.frames[Math.min(fi, board.frames.length - 1) - 1].positions : undefined, to: frame.positions, progress: 1 }}
+            />
+          </Suspense>
+        ) : (
+          <BoardSvg board={board} positions={positions} frameId={frameId} ghosts={null} svgProps={{ className: 'present-svg' }} />
+        )}
         <svg className="present-ink" aria-hidden>
           {strokes.map((s, i) => (
             <polyline key={i} points={s.pts.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={s.color} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
@@ -223,7 +239,8 @@ export function Present({ project, start, onClose }: Props) {
           </>
         )}
         <span className="spacer" />
-        <button className={`icon-btn ${pen ? 'active' : ''}`} aria-label="Penna" title="Penna" onClick={() => setPen(!pen)}><Icon name="edit" /></button>
+        <button className={`mode-btn ${is3d ? 'on' : ''}`} onClick={() => { setIs3d(!is3d); setPen(false); setStrokes([]) }}>{is3d ? '2D' : '3D'}</button>
+        <button disabled={is3d} className={`icon-btn ${pen ? 'active' : ''}`} aria-label="Penna" title="Penna" onClick={() => setPen(!pen)}><Icon name="edit" /></button>
         {pen && (
           <>
             {['#ffe066', '#ff5d5d', '#ffffff', '#4dabf7'].map((c) => (

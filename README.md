@@ -24,6 +24,11 @@ App originale (React + TypeScript), impacchettata per Android con Capacitor.
   testo libero, penna. Frecce curvabili (maniglia centrale), punte attivabili, spessore e colore.
 - **Animazioni**: fotogrammi con interpolazione fluida, scia dei movimenti rispetto al fotogramma precedente,
   durata per fotogramma, velocità 0.5×/1×/2×, loop. Disegni legati a un fotogramma o a tutti.
+- **Vista 3D**: la stessa lavagna in 3D (Three.js) con figure stilizzate nella divisa della squadra, numero e nome,
+  palla e attrezzi 3D, porte, canestri, reti e pali specifici per sport, frecce e zone disegnate sul campo.
+  Camera libera (ruota, zoom, sposta con le dita) e inquadrature pronte: tribuna, dall'alto, dietro la porta, angolo.
+  Le animazioni girano anche in 3D (corsa, orientamento verso il movimento, parabola della palla) ed esportabili
+  come video MP4 con l'inquadratura scelta. Disponibile anche in presentazione.
 - **Sedute di allenamento**: scheda per ogni esercizio (fase, durata, intensità, giocatori, spazio, obiettivi,
   regole, punti chiave, varianti, materiale calcolato dagli attrezzi) e dati della seduta (data, ora, luogo,
   squadra, allenatore, obiettivi) con durata totale.
