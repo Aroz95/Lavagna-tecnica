@@ -31,6 +31,13 @@ export function sampleProject(): Project {
       { ...newDrawing('run', [{ x: 38, y: 25 }, { x: 43.5, y: 18.6 }], '#ffe066', f1.id) },
       { ...newDrawing('rect', [{ x: 36, y: 0.5 }, { x: 52, y: 16 }], '#ffe066', null), text: 'Zona di sviluppo' },
     ],
+    exercise: {
+      phase: 'tactical', duration: 20, intensity: 'medium', area: 'Metà campo', players: '7 contro 3',
+      objectives: 'Superare la prima linea di pressione avversaria con passaggi a terra.',
+      rules: 'Massimo 2 tocchi per i difensori. Il portiere riparte sempre corto.',
+      coaching: 'Corpo aperto in ricezione; il terzino si alza quando il centrale riceve.',
+      variants: 'Aggiungere un quarto pressatore; tempo massimo di 10 secondi per uscire.',
+    },
     notes:
       'Obiettivo: superare la prima linea di pressione avversaria.\n\n1. Il portiere apre sul centrale sinistro che si allarga.\n2. Il terzino si alza: passaggio a uscire sulla fascia.\n3. Conduzione verso la zona di sviluppo, la mezzala attacca lo spazio.',
   }
@@ -54,9 +61,17 @@ export function sampleProject(): Project {
       newDrawing('dribble', [{ x: 19.8, y: 8 }, { x: 22, y: 9.8 }], '#ffffff', g1.id),
       newDrawing('run', [{ x: 20.4, y: 6.8 }, { x: 25, y: 7 }], '#ffffff', g1.id),
     ],
+    exercise: { phase: 'tactical', duration: 15, intensity: 'high', coaching: 'Tempo del blocco: il portatore aspetta che il 5 sia fermo.' },
     notes: 'Blocco del 5 sul portatore, roll verso canestro. Gli esterni restano larghi per aprire il campo.',
   }
 
   const now = Date.now()
-  return { id: uid('p'), name: 'Esempio – Come funziona', createdAt: now, updatedAt: now, boards: [b, k] }
+  return {
+    id: uid('p'),
+    name: 'Esempio – Come funziona',
+    createdAt: now,
+    updatedAt: now,
+    boards: [b, k],
+    session: { team: 'Squadra di esempio', objectives: 'Costruzione dal basso e gioco a due.' },
+  }
 }

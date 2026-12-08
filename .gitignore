@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# chiavi di firma: mai nel repository
+*.jks
+*.keystore

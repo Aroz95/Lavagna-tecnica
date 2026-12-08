@@ -14,6 +14,8 @@ export interface BoardSvgProps {
   selectedId?: string | null
   /** posizioni del fotogramma precedente, per mostrare le scie */
   ghosts?: Record<string, FramePos> | null
+  /** percorso completo dei movimenti (schema statico per PDF): posizioni di ogni fotogramma */
+  paths?: Record<string, FramePos>[] | null
   width?: number
   height?: number
   svgRef?: Ref<SVGSVGElement>
@@ -23,11 +25,11 @@ export interface BoardSvgProps {
 /** Ordine di disegno: attrezzi sotto, giocatori, palla sopra. */
 const LAYER: Record<string, number> = { ladder: 0, ring: 0, disc: 1, minigoal: 1, goal: 1, hurdle: 1, cone: 2, pole: 2, flag: 2, mannequin: 3, player: 4, ball: 5 }
 
-export function BoardSvg({ board, positions, frameId, selectedId, ghosts, width, height, svgRef, svgProps }: BoardSvgProps) {
+export function BoardSvg({ board, positions, frameId, selectedId, ghosts, paths, width, height, svgRef, svgProps }: BoardSvgProps) {
   const s = getSport(board.sport, board.variant)
   const view = makeView(board)
   const { vb, u } = view
-  const visible = board.drawings.filter((d) => d.frame === null || d.frame === frameId)
+  const visible = board.drawings.filter((d) => d.frame === null || frameId === '*' || d.frame === frameId)
   const pieces = [...board.pieces].sort((a, b) => (LAYER[a.kind] ?? 0) - (LAYER[b.kind] ?? 0))
   const selDrawing = selectedId ? visible.find((d) => d.id === selectedId && !d.pieceIds) : undefined
   const spotId = 'spot' + useId().replace(/[^a-zA-Z0-9_-]/g, '')
@@ -58,6 +60,24 @@ export function BoardSvg({ board, positions, frameId, selectedId, ghosts, width,
       {under.map((d) => (
         <DrawingGlyph key={d.id} d={d} pts={d.pieceIds ? linkPts(d.pieceIds) : d.points.map(view.toD)} u={u} selected={d.id === selectedId} />
       ))}
+
+      {paths &&
+        paths.length > 1 &&
+        board.pieces.map((p) => {
+          const pts = paths.map((f) => f[p.id]).filter(Boolean)
+          const moved = pts.some((q) => Math.abs(q.x - pts[0].x) > 0.01 || Math.abs(q.y - pts[0].y) > 0.01)
+          if (!moved) return null
+          const dp = pts.map((q) => view.toD(q))
+          const col = p.kind === 'ball' ? '#ffffff' : '#ffe066'
+          return (
+            <g key={'t' + p.id} pointerEvents="none" opacity={0.85}>
+              <polyline points={dp.map((q) => `${q.x},${q.y}`).join(' ')} fill="none" stroke={col} strokeWidth={u * 0.12} strokeDasharray={`${u * 0.35} ${u * 0.25}`} strokeLinejoin="round" />
+              {dp.slice(1).map((q, i) => (
+                <circle key={i} cx={q.x} cy={q.y} r={u * (p.kind === 'ball' ? 0.45 : 0.85) * p.size} fill="none" stroke={col} strokeWidth={u * 0.1} />
+              ))}
+            </g>
+          )
+        })}
 
       {pieces.map((p) => {
         if (!p.highlight) return null

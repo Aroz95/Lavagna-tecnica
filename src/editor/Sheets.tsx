@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import type { Board, BoardTheme, FieldView, Orientation, Overlay, Project, SportId, Team } from '../model/types'
+import { useState, type ReactNode } from 'react'
+import type { Board, BoardTheme, ExerciseInfo, FieldView, Intensity, Orientation, Overlay, Phase, Project, SessionInfo, SportId, Team } from '../model/types'
+import { INTENSITY_LABEL, PHASE_LABEL, equipmentSummary, playersSummary, totalMinutes } from '../model/session'
 import { changeField, cloneBoard, newBoard, removeItem, uid } from '../model/factory'
 import { defaultKits } from '../model/storage'
 import { fileToAsset, pickImageFile } from '../export/images'
@@ -232,18 +233,122 @@ export function SettingsSheet({ board, onCommit, onClose, onFormations, onRoster
   )
 }
 
-// ------------------------------------------------------------ note
-export function NotesSheet({ board, begin, live, onClose }: { board: Board; begin: () => void; live: (b: Board) => void; onClose: () => void }) {
+// ------------------------------------------------------------ scheda esercizio e seduta
+interface ExerciseSheetProps {
+  project: Project
+  board: Board
+  begin: () => void
+  live: (b: Board) => void
+  onProject: (p: Project) => void
+  onClose: () => void
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <Sheet title={`Note – ${board.name}`} onClose={onClose}>
-      <textarea
-        className="notes"
-        value={board.notes}
-        placeholder="Obiettivi dell'esercizio, regole, varianti, punti chiave…"
-        onFocus={begin}
-        onChange={(e) => live({ ...board, notes: e.target.value })}
-        rows={12}
-      />
+    <label className="ex-field">
+      <span>{label}</span>
+      {children}
+    </label>
+  )
+}
+
+export function ExerciseSheet({ project, board, begin, live, onProject, onClose }: ExerciseSheetProps) {
+  const [tab, setTab] = useState<'exercise' | 'session'>('exercise')
+  const ex = board.exercise ?? {}
+  const se = project.session ?? {}
+  const setEx = (patch: Partial<ExerciseInfo>) => live({ ...board, exercise: { ...ex, ...patch } })
+  const setSe = (patch: Partial<SessionInfo>) => onProject({ ...project, session: { ...se, ...patch }, updatedAt: Date.now() })
+  const total = totalMinutes(project)
+  const autoEq = equipmentSummary(board)
+  const autoPl = playersSummary(board)
+  const area = (k: keyof ExerciseInfo, label: string, ph: string, rows = 2) => (
+    <Field label={label}>
+      <textarea rows={rows} value={(ex[k] as string) ?? ''} placeholder={ph} onFocus={begin} onChange={(e) => setEx({ [k]: e.target.value || undefined })} />
+    </Field>
+  )
+  return (
+    <Sheet title="Scheda" onClose={onClose}>
+      <Segmented<'exercise' | 'session'> value={tab} onChange={setTab} options={[{ value: 'exercise', label: `Esercizio: ${board.name}` }, { value: 'session', label: 'Seduta' }]} />
+      {tab === 'exercise' ? (
+        <div className="ex-form">
+          <div className="ex-grid">
+            <Field label="Fase">
+              <select value={ex.phase ?? ''} onFocus={begin} onChange={(e) => setEx({ phase: (e.target.value || undefined) as Phase | undefined })}>
+                <option value="">—</option>
+                {(Object.keys(PHASE_LABEL) as Phase[]).map((k) => (
+                  <option key={k} value={k}>{PHASE_LABEL[k]}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Durata (min)">
+              <input type="number" min={0} max={240} inputMode="numeric" value={ex.duration ?? ''} onFocus={begin} onChange={(e) => setEx({ duration: e.target.value ? Math.max(0, Number(e.target.value)) : undefined })} />
+            </Field>
+            <Field label="Intensità">
+              <select value={ex.intensity ?? ''} onFocus={begin} onChange={(e) => setEx({ intensity: (e.target.value || undefined) as Intensity | undefined })}>
+                <option value="">—</option>
+                {(Object.keys(INTENSITY_LABEL) as Intensity[]).map((k) => (
+                  <option key={k} value={k}>{INTENSITY_LABEL[k]}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Giocatori">
+              <input value={ex.players ?? ''} placeholder={autoPl || 'es. 8 contro 8 + 2 jolly'} onFocus={begin} onChange={(e) => setEx({ players: e.target.value || undefined })} />
+            </Field>
+            <Field label="Spazio">
+              <input value={ex.area ?? ''} placeholder="es. 40 x 30 m" onFocus={begin} onChange={(e) => setEx({ area: e.target.value || undefined })} />
+            </Field>
+          </div>
+          <Field label="Descrizione">
+            <textarea rows={4} value={board.notes} placeholder="Come si svolge l’esercizio…" onFocus={begin} onChange={(e) => live({ ...board, notes: e.target.value })} />
+          </Field>
+          {area('objectives', 'Obiettivi', 'Cosa deve migliorare la squadra')}
+          {area('rules', 'Regole', 'Tocchi, punteggio, limiti…')}
+          {area('coaching', 'Punti chiave', 'Cosa correggere e osservare')}
+          {area('variants', 'Varianti / progressioni', 'Come renderlo più facile o difficile')}
+          <Field label="Materiale">
+            <input value={ex.equipment ?? ''} placeholder={autoEq ? `Automatico: ${autoEq}` : 'es. 10 coni, 4 casacche'} onFocus={begin} onChange={(e) => setEx({ equipment: e.target.value || undefined })} />
+          </Field>
+        </div>
+      ) : (
+        <div className="ex-form">
+          <div className="ex-grid">
+            <Field label="Data">
+              <input type="date" value={se.date ?? ''} onChange={(e) => setSe({ date: e.target.value || undefined })} />
+            </Field>
+            <Field label="Ora">
+              <input type="time" value={se.time ?? ''} onChange={(e) => setSe({ time: e.target.value || undefined })} />
+            </Field>
+            <Field label="Luogo">
+              <input value={se.place ?? ''} placeholder="Campo, palestra…" onChange={(e) => setSe({ place: e.target.value || undefined })} />
+            </Field>
+            <Field label="Squadra / categoria">
+              <input value={se.team ?? ''} placeholder="es. Under 14" onChange={(e) => setSe({ team: e.target.value || undefined })} />
+            </Field>
+            <Field label="Allenatore">
+              <input value={se.coach ?? ''} onChange={(e) => setSe({ coach: e.target.value || undefined })} />
+            </Field>
+          </div>
+          <Field label="Obiettivi della seduta">
+            <textarea rows={3} value={se.objectives ?? ''} onChange={(e) => setSe({ objectives: e.target.value || undefined })} />
+          </Field>
+          <Field label="Note">
+            <textarea rows={3} value={se.notes ?? ''} onChange={(e) => setSe({ notes: e.target.value || undefined })} />
+          </Field>
+          <div className="ex-summary">
+            <strong>Esercizi ({project.boards.length})</strong>
+            <ol>
+              {project.boards.map((b) => (
+                <li key={b.id}>
+                  {b.name}
+                  {b.exercise?.phase && <em> · {PHASE_LABEL[b.exercise.phase]}</em>}
+                  {b.exercise?.duration ? <span> · {b.exercise.duration}′</span> : null}
+                </li>
+              ))}
+            </ol>
+            <span className="muted">Durata totale: {total ? `${total} minuti` : 'imposta la durata di ogni esercizio'}</span>
+          </div>
+        </div>
+      )}
     </Sheet>
   )
 }

@@ -24,6 +24,7 @@ const P: Record<string, string> = {
   layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
   clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2',
   check: 'M5 12l5 5 9-10',
+  present: 'M3 4h18v12H3zM8 20h8M12 16v4M10 8l4 2-4 2z',
 }
 
 export function Icon({ name, size = 22 }: { name: keyof typeof P | string; size?: number }) {

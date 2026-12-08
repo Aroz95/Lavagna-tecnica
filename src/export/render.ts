@@ -20,8 +20,38 @@ export function exportSize(board: Board, longSide = 1600): { w: number; h: numbe
   return { w: w - (w % 2), h: h - (h % 2) }
 }
 
-export function boardSvgString(board: Board, positions: Record<string, FramePos>, frameId: string | null, w: number, h: number): string {
-  return renderToStaticMarkup(createElement(BoardSvg, { board, positions, frameId, width: w, height: h }))
+export function boardSvgString(
+  board: Board,
+  positions: Record<string, FramePos>,
+  frameId: string | null,
+  w: number,
+  h: number,
+  extra?: { ghosts?: Record<string, FramePos> | null; paths?: Record<string, FramePos>[] | null },
+): string {
+  return renderToStaticMarkup(createElement(BoardSvg, { board, positions, frameId, width: w, height: h, ...extra }))
+}
+
+/**
+ * Immagine JPEG della lavagna per documenti.
+ * frame = indice del fotogramma, oppure 'summary' = schema completo (tutti i disegni e i percorsi).
+ */
+export async function boardJpeg(board: Board, frame: number | 'summary', longSide = 1400): Promise<{ data: string; w: number; h: number }> {
+  const b: Board = { ...board, orientation: board.orientation === 'v' ? 'v' : 'h' }
+  const { w, h } = exportSize(b, longSide)
+  let svg: string
+  if (frame === 'summary') {
+    svg = boardSvgString(b, b.frames[0].positions, '*', w, h, { paths: b.frames.length > 1 ? b.frames.map((f) => f.positions) : null })
+  } else {
+    const f = b.frames[frame]
+    svg = boardSvgString(b, f.positions, f.id, w, h, { ghosts: frame > 0 ? b.frames[frame - 1].positions : null })
+  }
+  const img = await svgToImage(svg)
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const ctx = c.getContext('2d')!
+  ctx.drawImage(img, 0, 0, w, h)
+  return { data: c.toDataURL('image/jpeg', 0.86), w, h }
 }
 
 export function svgToImage(svg: string): Promise<HTMLImageElement> {

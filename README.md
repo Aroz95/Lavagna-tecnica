@@ -24,6 +24,13 @@ App originale (React + TypeScript), impacchettata per Android con Capacitor.
   testo libero, penna. Frecce curvabili (maniglia centrale), punte attivabili, spessore e colore.
 - **Animazioni**: fotogrammi con interpolazione fluida, scia dei movimenti rispetto al fotogramma precedente,
   durata per fotogramma, velocità 0.5×/1×/2×, loop. Disegni legati a un fotogramma o a tutti.
+- **Sedute di allenamento**: scheda per ogni esercizio (fase, durata, intensità, giocatori, spazio, obiettivi,
+  regole, punti chiave, varianti, materiale calcolato dagli attrezzi) e dati della seduta (data, ora, luogo,
+  squadra, allenatore, obiettivi) con durata totale.
+- **PDF**: piano della seduta (completo o compatto), playbook con la sequenza dei fotogrammi, singolo esercizio.
+  Gli schemi statici mostrano tutti i disegni e i percorsi dei giocatori.
+- **Presentazione**: schermo intero per mostrare gli esercizi alla squadra, scorrimento tra lavagne,
+  animazione e fotogrammi, note a lato, penna temporanea per spiegare, schermo sempre acceso.
 - **Progetti**: più lavagne per progetto (riordina, duplica, rinomina), note per ogni lavagna,
   annulla/ripeti, salvataggio automatico sul dispositivo.
 - **Export**: immagine PNG, **video MP4** dell'animazione (WebCodecs, con ripiego WebM),
@@ -52,8 +59,13 @@ npm run android:apk
 # APK: android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-L'APK di debug si installa direttamente (attiva "Installa app sconosciute").
-Per il Play Store serve una build firmata (`./gradlew bundleRelease` con un keystore vostro).
+### Firma
+
+Se nel repository sono presenti i segreti `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`, la build produce un APK di rilascio firmato sempre con la stessa
+chiave: gli aggiornamenti si installano sopra la versione precedente senza perdere i dati.
+Senza segreti viene prodotto un APK di debug (chiave diversa a ogni build).
+La chiave non va mai inserita nel repository (`*.jks` è in `.gitignore`).
 
 ## Struttura
 

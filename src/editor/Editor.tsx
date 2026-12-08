@@ -10,9 +10,10 @@ import { getSport } from '../sports/sports'
 import { boardToPng } from '../export/render'
 import { exportVideo, videoSupported } from '../export/video'
 import { safeName, saveOrShare } from '../export/files'
+import { PDF_TEMPLATES, exportPdf, type PdfTemplate } from '../export/pdf'
 import { Icon, IconButton, Sheet, Swatches } from '../ui/ui'
 import { PropsPanel } from './PropsPanel'
-import { BoardsSheet, NotesSheet, SettingsSheet } from './Sheets'
+import { BoardsSheet, ExerciseSheet, SettingsSheet } from './Sheets'
 import { FormationsSheet, RostersSheet } from './Teams'
 import { fileToAsset, pickImageFile } from '../export/images'
 import { ERASE, GROUP_LABEL, SELECT, TOOLS, ToolIcon, type Tool, type ToolGroup } from './tools'
@@ -36,9 +37,10 @@ interface Props {
   toast: (msg: string) => void
   rosters: Roster[]
   onRosters: (r: Roster[]) => void
+  onPresent: (boardIndex: number) => void
 }
 
-export function Editor({ project, onChange, onExit, toast, rosters, onRosters }: Props) {
+export function Editor({ project, onChange, onExit, toast, rosters, onRosters, onPresent }: Props) {
   const [bi, setBi] = useState(0)
   const board = project.boards[Math.min(bi, project.boards.length - 1)]
   const [fi, setFi] = useState(0)
@@ -56,6 +58,7 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters }:
   const [speed, setSpeed] = useState(1)
   const [loop, setLoop] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
+  const [pdfPick, setPdfPick] = useState(false)
   const [, force] = useState(0)
 
   // ------------------------------------------------------------ stato + annulla
@@ -423,7 +426,7 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters }:
   }
 
   // ------------------------------------------------------------ export
-  const doExport = async (kind: 'png' | 'video' | 'project') => {
+  const doExport = async (kind: 'png' | 'video' | 'project' | 'pdf', tpl: PdfTemplate = 'session') => {
     const name = safeName(`${project.name}-${board.name}`)
     try {
       if (kind === 'png') {
@@ -434,6 +437,12 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters }:
         setBusy('Creo il video… 0%')
         const res = await exportVideo(shown, (p) => setBusy(`Creo il video… ${Math.round(p * 100)}%`))
         await saveOrShare(res.blob, `${name}.${res.ext}`, board.name)
+      } else if (kind === 'pdf') {
+        setBusy('Creo il PDF… 0%')
+        const blob = await exportPdf(projectRef.current, tpl, bi, (p) => setBusy(`Creo il PDF… ${Math.round(p * 100)}%`))
+        const suffix = tpl === 'exercise' ? `-${safeName(board.name)}` : tpl === 'playbook' ? '-playbook' : ''
+        await saveOrShare(blob, `${safeName(project.name)}${suffix}.pdf`, project.name)
+        setPdfPick(false)
       } else {
         const blob = new Blob([projectToFile(projectRef.current)], { type: 'application/json' })
         await saveOrShare(blob, `${safeName(project.name)}.lavagna.json`, project.name)
@@ -519,7 +528,8 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters }:
         <IconButton icon="undo" label="Annulla" onClick={undo} disabled={!h.past.length} />
         <IconButton icon="redo" label="Ripeti" onClick={redo} disabled={!h.future.length} />
         <IconButton icon="field" label="Campo e squadre" onClick={() => setSheet('settings')} />
-        <IconButton icon="notes" label="Note" onClick={() => setSheet('notes')} active={!!board.notes} />
+        <IconButton icon="notes" label="Scheda esercizio e seduta" onClick={() => setSheet('notes')} active={!!board.notes || !!board.exercise} />
+        <IconButton icon="present" label="Presenta" onClick={() => { setPlaying(false); onPresent(bi) }} />
         <IconButton icon="share" label="Esporta" onClick={() => setSheet('export')} />
       </header>
 
@@ -632,11 +642,23 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters }:
       {sheet === 'rosters' && (
         <RostersSheet rosters={rosters} onRosters={onRosters} board={board} onCommit={commit} onClose={() => setSheet(null)} toast={toast} />
       )}
-      {sheet === 'notes' && <NotesSheet board={board} begin={snapshot} live={writeBoard} onClose={() => setSheet(null)} />}
+      {sheet === 'notes' && (
+        <ExerciseSheet project={project} board={board} begin={snapshot} live={writeBoard} onProject={(p) => { projectRef.current = p; onChange(p) }} onClose={() => setSheet(null)} />
+      )}
       {sheet === 'export' && (
-        <Sheet title="Esporta e condividi" onClose={() => !busy && setSheet(null)}>
+        <Sheet title={pdfPick ? 'Documento PDF' : 'Esporta e condividi'} onClose={() => { if (!busy) { setSheet(null); setPdfPick(false) } }}>
           {busy ? (
             <p className="busy">{busy}</p>
+          ) : pdfPick ? (
+            <div className="export-list">
+              {PDF_TEMPLATES.map((t) => (
+                <button key={t.id} className="btn block tpl" onClick={() => doExport('pdf', t.id)}>
+                  <strong>{t.name}</strong>
+                  <small>{t.desc}</small>
+                </button>
+              ))}
+              <button className="btn" style={{ marginTop: 12 }} onClick={() => setPdfPick(false)}>‹ Indietro</button>
+            </div>
           ) : (
             <div className="export-list">
               <button className="btn block" onClick={() => doExport('png')}>
@@ -644,6 +666,9 @@ export function Editor({ project, onChange, onExit, toast, rosters, onRosters }:
               </button>
               <button className="btn block" onClick={() => doExport('video')} disabled={board.frames.length < 2 || !videoSupported()}>
                 🎬 Video dell’animazione <small>{board.frames.length < 2 ? 'serve più di un fotogramma' : videoSupported() ? `${(total / 1000).toFixed(1)}s` : 'non supportato qui'}</small>
+              </button>
+              <button className="btn block" onClick={() => setPdfPick(true)}>
+                📄 Documento PDF <small>seduta, playbook o esercizio</small>
               </button>
               <button className="btn block" onClick={() => doExport('project')}>
                 📁 File progetto <small>da reimportare su un altro dispositivo</small>

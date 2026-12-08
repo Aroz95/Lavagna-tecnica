@@ -17,9 +17,10 @@ interface Props {
   toast: (m: string) => void
   rosters: Roster[]
   onRosters: (r: Roster[]) => void
+  onPresent: (id: string) => void
 }
 
-export function Projects({ projects, onOpen, onSave, onDelete, toast, rosters, onRosters }: Props) {
+export function Projects({ projects, onOpen, onSave, onDelete, toast, rosters, onRosters, onPresent }: Props) {
   const [rosterOpen, setRosterOpen] = useState(false)
   const [creating, setCreating] = useState<{ step: 'sport' } | { step: 'name'; sport: SportId } | null>(null)
   const [menu, setMenu] = useState<Project | null>(null)
@@ -106,6 +107,7 @@ export function Projects({ projects, onOpen, onSave, onDelete, toast, rosters, o
         <Sheet title={menu.name} onClose={() => setMenu(null)}>
           <div className="export-list">
             <button className="btn block" onClick={() => { onOpen(menu.id); setMenu(null) }}>Apri</button>
+            <button className="btn block" onClick={() => { onPresent(menu.id); setMenu(null) }}>Presenta</button>
             <button className="btn block" onClick={() => { setRenaming(menu); setMenu(null) }}>Rinomina</button>
             <button className="btn block" onClick={() => { onSave(cloneProject(menu, menu.name + ' (copia)')); setMenu(null) }}>Duplica</button>
             <button

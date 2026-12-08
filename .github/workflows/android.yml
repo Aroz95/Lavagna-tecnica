@@ -42,10 +42,26 @@ jobs:
 
       - name: Compila APK
         working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          mv app/build/outputs/apk/debug/app-debug.apk ../LavagnaTattica-${{ github.ref_name == 'main' && github.sha || github.ref_name }}.apk
+          NAME=LavagnaTattica-${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
+          if [ -n "$KEYSTORE_B64" ]; then
+            # chiave fissa: gli aggiornamenti si installano sopra la versione precedente
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+            ./gradlew assembleRelease --no-daemon
+            mv app/build/outputs/apk/release/app-release.apk ../$NAME.apk
+            rm -f "$RUNNER_TEMP/release.jks"
+          else
+            echo "::warning::Segreti della chiave non configurati: APK firmato con chiave di prova (non aggiornabile)"
+            ./gradlew assembleDebug --no-daemon
+            mv app/build/outputs/apk/debug/app-debug.apk ../$NAME-debug.apk
+          fi
 
       - uses: actions/upload-artifact@v4
         with:

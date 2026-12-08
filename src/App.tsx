@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
 import { Editor } from './editor/Editor'
 import { Projects } from './screens/Projects'
+import { Present } from './screens/Present'
 import { loadAll, markSeeded, saveProjects, saveRosters } from './model/storage'
 import { sampleProject } from './model/sample'
 import type { Project, Roster } from './model/types'
@@ -12,6 +13,7 @@ export default function App() {
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [rosters, setRosters] = useState<Roster[]>([])
   const [openId, setOpenId] = useState<string | null>(null)
+  const [presenting, setPresenting] = useState<{ id: string; start: number } | null>(null)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
 
@@ -69,7 +71,7 @@ export default function App() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const sub = CapApp.addListener('backButton', () => {
-      if (document.querySelector('.sheet-backdrop')) {
+      if (document.querySelector('.sheet-backdrop') || document.querySelector('.present')) {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       } else if (openId) setOpenId(null)
       else CapApp.exitApp()
@@ -86,11 +88,12 @@ export default function App() {
   if (!projects) return <div className="loading">Caricamento…</div>
 
   const open = projects.find((p) => p.id === openId)
+  const shown = presenting && projects.find((p) => p.id === presenting.id)
 
   return (
     <>
       {open ? (
-        <Editor key={open.id} project={open} onChange={upsert} onExit={() => setOpenId(null)} toast={toast} rosters={rosters} onRosters={setRosters} />
+        <Editor key={open.id} project={open} onChange={upsert} onExit={() => setOpenId(null)} toast={toast} rosters={rosters} onRosters={setRosters} onPresent={(i) => setPresenting({ id: open.id, start: i })} />
       ) : (
         <Projects
           projects={projects}
@@ -100,8 +103,10 @@ export default function App() {
           toast={toast}
           rosters={rosters}
           onRosters={setRosters}
+          onPresent={(id) => setPresenting({ id, start: 0 })}
         />
       )}
+      {shown && <Present project={shown} start={Math.min(presenting!.start, shown.boards.length - 1)} onClose={() => setPresenting(null)} />}
       <Toast text={toastMsg} />
     </>
   )

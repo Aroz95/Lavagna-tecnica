@@ -155,6 +155,8 @@ export interface Board {
   showNames?: boolean
   images?: Record<string, ImageAsset>
   background?: Background | null
+  /** scheda dell'esercizio (pianificazione seduta) */
+  exercise?: ExerciseInfo
   pieces: Piece[]
   drawings: Drawing[]
   frames: Frame[]
@@ -167,6 +169,36 @@ export interface Project {
   createdAt: number
   updatedAt: number
   boards: Board[]
+  /** dati della seduta di allenamento */
+  session?: SessionInfo
+}
+
+export type Phase = 'warmup' | 'technical' | 'tactical' | 'game' | 'cooldown' | 'other'
+export type Intensity = 'low' | 'medium' | 'high'
+
+export interface ExerciseInfo {
+  phase?: Phase
+  /** minuti */
+  duration?: number
+  players?: string
+  area?: string
+  intensity?: Intensity
+  objectives?: string
+  rules?: string
+  variants?: string
+  coaching?: string
+  /** materiale; se vuoto viene calcolato dagli attrezzi sulla lavagna */
+  equipment?: string
+}
+
+export interface SessionInfo {
+  date?: string
+  time?: string
+  place?: string
+  team?: string
+  coach?: string
+  objectives?: string
+  notes?: string
 }
 
 export interface RosterPlayer {
