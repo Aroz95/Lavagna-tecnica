@@ -28,7 +28,7 @@ export function newBoard(sport: SportId, name?: string): Board {
     view: 'full',
     orientation: 'auto',
     theme: 'real',
-    teamColors: { ...DEFAULT_TEAM_COLORS },
+    teamColors: { ...DEFAULT_TEAM_COLORS, ...getSport(sport).teamColors },
     overlay: 'none',
     kits: defaultKits(),
     showNames: true,
@@ -98,8 +98,10 @@ export function addPieceToBoard(board: Board, piece: Piece, at: Pt): Board {
 
 export function addTeam(board: Board, team: 'A' | 'B'): Board {
   let b = board
-  lineupPositions(board.sport, team, board.variant).forEach((p) => {
+  const gk = getSport(board.sport, board.variant).gkColor
+  lineupPositions(board.sport, team, board.variant).forEach((p, i) => {
     const piece = newPiece('player', team, nextNumber(b, team))
+    if (gk && i === 0) piece.color = gk // calottina rossa del portiere
     b = addPieceToBoard(b, piece, p)
   })
   return b
@@ -197,6 +199,7 @@ export function applyFormation(board: Board, frameId: string, team: 'A' | 'B', p
       const label = rp && !used.has(rp.number) ? rp.number : nextNumber(b, team)
       const piece = newPiece('player', team, label)
       if (rp?.name && label === rp.number) piece.name = rp.name
+      if (s.gkColor && i === 0) piece.color = s.gkColor // calottina rossa del portiere
       b = addPieceToBoard(b, piece, p)
     }
   })

@@ -1,16 +1,16 @@
 # Lavagna Tattica
 
-Lavagna tattica per allenatori: esercizi, schemi e animazioni per 16 sport più una lavagna libera.
+Lavagna tattica per allenatori: esercizi, schemi e animazioni per 17 sport più una lavagna libera.
 App originale (React + TypeScript), impacchettata per Android con Capacitor.
 
 ## Funzioni
 
 - **Sport**: calcio, calcio a 5, pallamano, basket, pallavolo, hockey su ghiaccio, hockey su prato, rugby,
-  football americano, calcio gaelico/hurling, lacrosse, floorball, beach soccer, tennis, padel, badminton, lavagna libera.
+  football americano, calcio gaelico/hurling, lacrosse, floorball, beach soccer, pallanuoto, tennis, padel, badminton, lavagna libera.
   Campi disegnati con le misure regolamentari (in metri).
 - **Vista campo**: intero, metà campo, senza linee; orientamento automatico/orizzontale/verticale;
   stile realistico, lavagna bianca o lavagna scura.
-- **Varianti e griglie**: calcio a 11/9/7, basket FIBA/NBA, pallavolo indoor/beach; griglie tattiche
+- **Varianti e griglie**: calcio a 11/9/7, basket FIBA/NBA, pallavolo indoor/beach, pallanuoto 30×20 / 25×20 / 20×15 (in 3D i giocatori sono in acqua); griglie tattiche
   (terzi, corridoi, terzi + corridoi, 18 zone numerate). Cambiando campo i contenuti vengono adattati.
 - **Pedine e divise**: squadra A, B, jolly/portiere, allenatore, palla specifica per sport. Pedina tonda o maglia,
   7 fantasie (righe, strisce, metà, fascia, maniche, V) con secondo colore; numero e nome del giocatore.

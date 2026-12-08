@@ -19,6 +19,7 @@ export type SportId =
   | 'floorball'
   | 'americanfootball'
   | 'beachsoccer'
+  | 'waterpolo'
   | 'blank'
 
 export interface Pt {

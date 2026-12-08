@@ -125,6 +125,19 @@ function padelWalls(L: number, W: number): THREE.Group {
   return g
 }
 
+/** Corsie galleggianti della pallanuoto sui due lati lunghi. */
+function laneRopes(L: number, W: number): THREE.Group {
+  const g = new THREE.Group()
+  const mat = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 })
+  const red = mat(0xe03131), yellow = mat(0xffd43b), white = mat(0xf1f3f5)
+  const V = (x: number, z: number) => new THREE.Vector3(x, 0.05, z)
+  for (const z of [0, W]) {
+    const segs: [number, number, THREE.Material][] = [[0, 2, red], [2, 5, yellow], [5, L - 5, white], [L - 5, L - 2, yellow], [L - 2, L, red]]
+    for (const [a, b, m] of segs) g.add(bar(V(a, z), V(b, z), 0.08, m))
+  }
+  return g
+}
+
 export function buildFixtures(s: SportDef): THREE.Group {
   const { L, W } = s
   const cz = W / 2
@@ -134,6 +147,12 @@ export function buildFixtures(s: SportDef): THREE.Group {
     case 'futsal':
     case 'handball':
       return bothGoals(L, cz, 3, 2, 1)
+    case 'waterpolo': {
+      // porte galleggianti: 3 m di larghezza, traversa a 0,9 m sull'acqua
+      const g = bothGoals(L, cz, 3, 0.9, 0.4)
+      g.add(laneRopes(L, W))
+      return g
+    }
     case 'beachsoccer':
       return bothGoals(L, cz, 5.5, 2.2, 1.5)
     case 'fieldhockey':

@@ -69,6 +69,13 @@ function Ball({ R, style }: { R: number; style: BallStyle }) {
           ))}
         </g>
       )
+    case 'waterpolo':
+      return (
+        <g>
+          <circle r={r * 0.9} fill="#ffd43b" stroke="#1c3f94" strokeWidth={sw} />
+          <path d={`M${-r * 0.9} 0Q0 ${-r * 0.5} ${r * 0.9} 0M${-r * 0.6} ${-r * 0.65}Q0 ${r * 0.1} ${r * 0.6} ${-r * 0.65}M${-r * 0.6} ${r * 0.65}Q0 ${-r * 0.1} ${r * 0.6} ${r * 0.65}`} fill="none" stroke="#1c3f94" strokeWidth={sw * 1.2} />
+        </g>
+      )
     case 'tennis':
       return (
         <g>

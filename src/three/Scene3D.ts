@@ -29,6 +29,8 @@ interface Figure {
   heading: number
   isBall: boolean
   baseY: number
+  /** giocatore immerso in acqua (pallanuoto) */
+  swim?: boolean
 }
 
 /** Altezza dei giocatori: realistica sui campi piccoli, un po' esagerata sui grandi per leggibilità. */
@@ -48,12 +50,16 @@ function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 
 }
 
 /** Figura stilizzata di un giocatore, alta H, rivolta verso +x. */
-function buildPlayer(H: number, color: string, kit: Kit, label: string, name: string, showName: boolean): Figure {
+function buildPlayer(H: number, color: string, kit: Kit, label: string, name: string, showName: boolean, swim = false): Figure {
   const k = H / 1.8
+  const outer = new THREE.Group()
+  // in acqua il corpo è immerso: restano fuori testa con calottina e spalle
   const g = new THREE.Group()
-  const shirt = new THREE.MeshStandardMaterial({ map: shirtTexture(color, kit.pattern, kit.secondary), roughness: 0.7 })
-  const sleeve = std(kit.pattern === 'sleeves' ? kit.secondary : color, 0.7)
-  const shorts = std(kit.pattern === 'plain' || kit.pattern === 'sleeves' ? kit.secondary : '#1d1f24', 0.7)
+  if (swim) g.position.y = -1.38 * k
+  outer.add(g)
+  const shirt = swim ? SKIN : new THREE.MeshStandardMaterial({ map: shirtTexture(color, kit.pattern, kit.secondary), roughness: 0.7 })
+  const sleeve = swim ? SKIN : std(kit.pattern === 'sleeves' ? kit.secondary : color, 0.7)
+  const shorts = swim ? std(color === '#f5f5f5' || color === '#ffffff' ? '#1d1f24' : color, 0.6) : std(kit.pattern === 'plain' || kit.pattern === 'sleeves' ? kit.secondary : '#1d1f24', 0.7)
   // gambe con perno all'anca
   const legs: THREE.Object3D[] = []
   for (const side of [-1, 1]) {
@@ -76,15 +82,23 @@ function buildPlayer(H: number, color: string, kit: Kit, label: string, name: st
     arms.push(sh)
   }
   g.add(mesh(new THREE.SphereGeometry(0.13 * k, 16, 12), SKIN, 0, 1.73 * k, 0))
+  if (swim) {
+    // calottina con paraorecchie
+    const cap = mesh(new THREE.SphereGeometry(0.142 * k, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), std(color, 0.5), 0, 1.735 * k, 0)
+    g.add(cap)
+    for (const side of [-1, 1]) g.add(mesh(new THREE.CylinderGeometry(0.045 * k, 0.045 * k, 0.03 * k, 12), std(color, 0.5), 0, 1.71 * k, side * 0.135 * k))
+    g.children[g.children.length - 1].rotation.x = Math.PI / 2
+    g.children[g.children.length - 2].rotation.x = Math.PI / 2
+  }
   if (label || (showName && name)) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(label, showName ? name : '', color), depthTest: false, transparent: true }))
     const sw = Math.max(1.1, H * 0.62)
     sp.scale.set(sw, sw * 0.625, 1)
-    sp.position.set(0, H + sw * 0.3, 0)
+    sp.position.set(0, swim ? 0.5 * k + sw * 0.4 : H + sw * 0.3, 0)
     sp.renderOrder = 10
-    g.add(sp)
+    outer.add(sp)
   }
-  return { group: g, sig: '', legs: legs as [THREE.Object3D, THREE.Object3D], arms: arms as [THREE.Object3D, THREE.Object3D], heading: 0, isBall: false, baseY: 0 }
+  return { group: outer, sig: '', legs: legs as [THREE.Object3D, THREE.Object3D], arms: arms as [THREE.Object3D, THREE.Object3D], heading: 0, isBall: false, baseY: 0, swim }
 }
 
 function buildBall(s: SportDef, H: number): Figure {
@@ -102,6 +116,15 @@ function buildBall(s: SportDef, H: number): Figure {
       m = mesh(new THREE.SphereGeometry(r, 20, 14), std('#8b4513', 0.7))
       m.scale.set(1.5, 1, 1)
       break
+    case 'waterpolo': {
+      m = mesh(new THREE.SphereGeometry(r, 24, 16), std('#ffd43b', 0.6))
+      for (const rot of [0, Math.PI / 2]) {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(r * 1.002, r * 0.08, 6, 32), std('#1c3f94', 0.6))
+        band.rotation.y = rot
+        m.add(band)
+      }
+      break
+    }
     case 'tennis':
       m = mesh(new THREE.SphereGeometry(r * 0.7, 16, 12), std('#d7f02a', 0.9))
       break
@@ -114,7 +137,8 @@ function buildBall(s: SportDef, H: number): Figure {
     default:
       m = mesh(new THREE.SphereGeometry(r, 20, 14), std(s.ball === 'volley' ? '#f5f0d8' : '#ffffff', 0.6))
   }
-  const baseY = s.ball === 'puck' ? r * 0.3 : r
+  // in acqua la palla galleggia: solo una parte è sopra la superficie
+  const baseY = s.water ? r * 0.45 : s.ball === 'puck' ? r * 0.3 : r
   m.position.y = baseY
   g.add(m)
   return { group: g, sig: '', heading: 0, isBall: true, baseY: 0 }
@@ -229,6 +253,7 @@ export class Scene3D {
   private groundKey = ''
   private fixtures: THREE.Group | null = null
   private outer: THREE.Mesh | null = null
+  private pool: THREE.Group | null = null
   private figures = new Map<string, Figure>()
   private highlights = new Map<string, THREE.Object3D>()
   private links = new THREE.Group()
@@ -278,6 +303,8 @@ export class Scene3D {
       this.ground.geometry.dispose()
     }
     if (this.outer) this.scene.remove(this.outer)
+    if (this.pool) this.scene.remove(this.pool)
+    this.pool = null
     if (this.fixtures) this.scene.remove(this.fixtures)
     const longSide = 2048
     const ratio = vb.w / vb.h
@@ -287,15 +314,50 @@ export class Scene3D {
     this.groundTex = new THREE.CanvasTexture(this.groundCanvas)
     this.groundTex.colorSpace = THREE.SRGBColorSpace
     this.groundTex.anisotropy = this.renderer.capabilities.getMaxAnisotropy()
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(vb.w, vb.h), new THREE.MeshStandardMaterial({ map: this.groundTex, roughness: 0.95 }))
+    this.ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(vb.w, vb.h),
+      s.water
+        ? new THREE.MeshStandardMaterial({ map: this.groundTex, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.9 })
+        : new THREE.MeshStandardMaterial({ map: this.groundTex, roughness: 0.95 }),
+    )
     this.ground.rotation.x = -Math.PI / 2
     this.ground.position.set(vb.x + vb.w / 2 - s.L / 2, 0, vb.y + vb.h / 2 - s.W / 2)
     this.ground.receiveShadow = true
     this.scene.add(this.ground)
     const pal = palette(b)
-    this.outer = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(vb.w, vb.h) * 8, Math.max(vb.w, vb.h) * 8), new THREE.MeshStandardMaterial({ color: pal.surround, roughness: 1 }))
-    this.outer.rotation.x = -Math.PI / 2
-    this.outer.position.y = -0.02
+    const big = Math.max(vb.w, vb.h) * 4
+    if (s.water) {
+      // bordo vasca con il buco per l'acqua, fondo e pareti
+      const x0 = vb.x - s.L / 2, x1 = x0 + vb.w, z0 = vb.y - s.W / 2, z1 = z0 + vb.h
+      const deck = new THREE.Shape([new THREE.Vector2(-big, -big), new THREE.Vector2(big, -big), new THREE.Vector2(big, big), new THREE.Vector2(-big, big)])
+      deck.holes.push(new THREE.Path([new THREE.Vector2(x0, -z0), new THREE.Vector2(x0, -z1), new THREE.Vector2(x1, -z1), new THREE.Vector2(x1, -z0)]))
+      this.outer = new THREE.Mesh(new THREE.ShapeGeometry(deck), new THREE.MeshStandardMaterial({ color: pal.surround, roughness: 0.9 }))
+      this.outer.rotation.x = -Math.PI / 2
+      this.outer.position.y = 0.15
+      const depth = 2
+      this.pool = new THREE.Group()
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(vb.w, vb.h), new THREE.MeshStandardMaterial({ color: 0x1f6fa8, roughness: 0.6 }))
+      floor.rotation.x = -Math.PI / 2
+      floor.position.set((x0 + x1) / 2, -depth, (z0 + z1) / 2)
+      floor.receiveShadow = true
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x2f86c4, roughness: 0.6, side: THREE.DoubleSide })
+      const wall = (w: number, x: number, z: number, ry: number) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, depth + 0.15), wallMat)
+        m.position.set(x, (0.15 - depth) / 2, z)
+        m.rotation.y = ry
+        this.pool!.add(m)
+      }
+      wall(vb.w, (x0 + x1) / 2, z0, 0)
+      wall(vb.w, (x0 + x1) / 2, z1, 0)
+      wall(vb.h, x0, (z0 + z1) / 2, Math.PI / 2)
+      wall(vb.h, x1, (z0 + z1) / 2, Math.PI / 2)
+      this.pool.add(floor)
+      this.scene.add(this.pool)
+    } else {
+      this.outer = new THREE.Mesh(new THREE.PlaneGeometry(big * 2, big * 2), new THREE.MeshStandardMaterial({ color: pal.surround, roughness: 1 }))
+      this.outer.rotation.x = -Math.PI / 2
+      this.outer.position.y = -0.02
+    }
     this.outer.receiveShadow = true
     this.scene.add(this.outer)
     this.scene.background = new THREE.Color(0x9cc6e8).lerp(new THREE.Color(0x0c0e11), b.theme === 'chalk' ? 0.85 : 0.2)
@@ -359,7 +421,7 @@ export class Scene3D {
       let f: Figure
       if (p.kind === 'player') {
         const kit = b.kits?.[p.team ?? 'A'] ?? DEFAULT_KIT
-        f = buildPlayer(this.H * Math.min(1.3, Math.max(0.7, p.size)), pieceColor(p, b.teamColors), kit, p.label ?? '', p.name ?? '', b.showNames !== false)
+        f = buildPlayer(this.H * Math.min(1.3, Math.max(0.7, p.size)), pieceColor(p, b.teamColors), kit, p.label ?? '', p.name ?? '', b.showNames !== false, !!s.water)
         f.heading = p.team === 'B' ? Math.PI : 0
       } else if (p.kind === 'ball') {
         f = buildBall(s, this.H)
@@ -411,6 +473,17 @@ export class Scene3D {
         f.heading += d * (moving ? 0.25 : 1)
       }
       f.group.rotation.y = f.heading
+      if (f.swim) {
+        // bracciata a stile libero quando nuota, piccoli movimenti da fermo
+        const swimming = moving && dist > 0.05
+        if (f.arms) {
+          const a = swimming ? (t * 0.009) % (Math.PI * 2) : 0.5 + Math.sin(t * 0.004) * 0.25
+          f.arms[0].rotation.z = swimming ? -a : a
+          f.arms[1].rotation.z = swimming ? -a - Math.PI : a
+        }
+        f.group.position.y = swimming ? 0 : Math.sin(t * 0.003 + v.x) * 0.04
+        continue
+      }
       const run = moving && dist > 0.05 ? Math.sin(t * 0.014) * 0.7 : 0
       if (f.legs) {
         f.legs[0].rotation.z = run

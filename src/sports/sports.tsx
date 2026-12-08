@@ -11,7 +11,7 @@ export interface FieldColors {
   goal: string
 }
 
-export type BallStyle = 'soccer' | 'basket' | 'puck' | 'oval' | 'tennis' | 'volley' | 'shuttle' | 'hockey' | 'lacrosse' | 'floorball' | 'plain'
+export type BallStyle = 'soccer' | 'basket' | 'puck' | 'oval' | 'tennis' | 'volley' | 'shuttle' | 'hockey' | 'lacrosse' | 'floorball' | 'waterpolo' | 'plain'
 
 export interface SportDef {
   id: SportId
@@ -32,6 +32,12 @@ export interface SportDef {
   stripes?: boolean
   /** raggio campo arrotondato (pista ghiaccio, floorball) */
   rx?: number
+  /** colori predefiniti delle squadre (es. calottine della pallanuoto) */
+  teamColors?: Partial<Record<'A' | 'B' | 'C' | 'N', string>>
+  /** colore del portiere: il primo giocatore della formazione lo indossa */
+  gkColor?: string
+  /** sport in acqua: in 3D i giocatori sono immersi */
+  water?: boolean
   /** colori specifici dello sport per il tema realistico */
   colors?: Partial<FieldColors>
   /** spessore linee in metri */
@@ -654,6 +660,67 @@ const beachsoccer: SportDef = {
   ),
 }
 
+// ---------------------------------------------------------------- pallanuoto
+const WP_YELLOW = '#f2c200'
+
+/** Corsia galleggiante lungo un lato: rossa fino ai 2 m, gialla fino ai 5 m, poi bianca/verde. */
+function laneRope(L: number, y: number, c: FieldColors, lw: number): ReactNode {
+  const seg = (x1: number, x2: number, col: string, key: string) => <line key={key} x1={x1} y1={y} x2={x2} y2={y} stroke={col} strokeWidth={lw * 3} strokeLinecap="butt" />
+  return (
+    <g>
+      {seg(0, 2, c.red, 'r1')}
+      {seg(2, 5, WP_YELLOW, 'y1')}
+      {seg(5, L - 5, c.line, 'w')}
+      {seg(L - 5, L - 2, WP_YELLOW, 'y2')}
+      {seg(L - 2, L, c.red, 'r2')}
+    </g>
+  )
+}
+
+/** Vasca da pallanuoto parametrica. */
+function waterPolo(L: number, W: number, u: number, variantName: string, variantId?: string): SportDef {
+  const cy = W / 2
+  return {
+    id: 'waterpolo', name: 'Pallanuoto', emoji: '🤽', variantId, variantName,
+    L, W, margin: 2, surface: '#2a8fd6', surround: '#d8d2c4',
+    colors: { goal: '#ffffff', net: 'rgba(255,255,255,0.4)' },
+    teamColors: { A: '#f5f5f5', B: '#1c3f94', C: '#d62828' },
+    gkColor: '#d62828',
+    water: true,
+    lw: 0.06, u, ball: 'waterpolo',
+    lineup: [[0.04, 1], [0.24, 3], [0.4, 3]],
+    channels: [W / 4, cy - 1.5, cy + 1.5, (3 * W) / 4],
+    markings: (c, lw) => (
+      <g fill="none">
+        {/* linee trasversali: 2 m rosse, 5 m gialle, metà campo bianca */}
+        <g strokeWidth={lw} strokeDasharray="0.35 0.25">
+          <line x1={2} y1={0} x2={2} y2={W} stroke={c.red} />
+          <line x1={L - 2} y1={0} x2={L - 2} y2={W} stroke={c.red} />
+          <line x1={5} y1={0} x2={5} y2={W} stroke={WP_YELLOW} />
+          <line x1={L - 5} y1={0} x2={L - 5} y2={W} stroke={WP_YELLOW} />
+          <line x1={L / 2} y1={0} x2={L / 2} y2={W} stroke={c.line} />
+        </g>
+        <line x1={0} y1={0} x2={0} y2={W} stroke={c.line} strokeWidth={lw * 1.5} />
+        <line x1={L} y1={0} x2={L} y2={W} stroke={c.line} strokeWidth={lw * 1.5} />
+        {laneRope(L, 0.05, c, lw)}
+        {laneRope(L, W - 0.05, c, lw)}
+        {/* punto del rigore ai 5 m */}
+        <Dot x={5} y={cy} r={0.12} fill={WP_YELLOW} />
+        <Dot x={L - 5} y={cy} r={0.12} fill={WP_YELLOW} />
+      </g>
+    ),
+    extras: (c, lw) => (
+      <Both L={L}>
+        <Goal cy={cy} w={3} depth={0.4} c={c} lw={lw} />
+      </Both>
+    ),
+  }
+}
+
+const waterpolo = waterPolo(30, 20, 0.5, 'Maschile 30 × 20 m')
+const waterpolo25 = waterPolo(25, 20, 0.48, 'Femminile 25 × 20 m', '25')
+const waterpoloYouth = waterPolo(20, 15, 0.42, 'Giovanili 20 × 15 m', 'youth')
+
 // ---------------------------------------------------------------- lavagna libera
 const blank: SportDef = {
   id: 'blank', name: 'Lavagna libera', emoji: '📋',
@@ -665,13 +732,14 @@ const blank: SportDef = {
 
 export const SPORTS: SportDef[] = [
   soccer, futsal, handball, basketball, volleyball, icehockey, fieldhockey, rugby,
-  americanfootball, gaa, lacrosse, floorball, beachsoccer, tennis, padel, badminton, blank,
+  americanfootball, gaa, lacrosse, floorball, beachsoccer, waterpolo, tennis, padel, badminton, blank,
 ]
 
 const VARIANTS: Partial<Record<SportId, SportDef[]>> = {
   soccer: [soccer9, soccer7],
   basketball: [basketNBA],
   volleyball: [beachVolley],
+  waterpolo: [waterpolo25, waterpoloYouth],
 }
 
 const byId = new Map(SPORTS.map((s) => [s.id, s]))

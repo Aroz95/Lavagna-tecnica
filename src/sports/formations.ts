@@ -106,6 +106,26 @@ const ICE: Formation[] = [
   f('box', [[0.06, 0.5], [0.2, 0.32], [0.2, 0.68], [0.1, 0.32], [0.1, 0.68]], 'Inferiorità a box'),
 ]
 
+// ------------------------------------------------------------ pallanuoto (metri su vasca 30x20, in proporzione sulle altre)
+const PL = 30, PW = 20
+/** Difesa: distanza dalla propria porta. */
+const wOwn = (dx: number, y: number): [number, number] => [dx / PL, y / PW]
+/** Attacco: distanza dalla porta avversaria. */
+const wOpp = (dx: number, y: number): [number, number] => [1 - dx / PL, y / PW]
+const GK: [number, number] = [0.03, 0.5]
+/** Punti su un arco davanti alla propria porta. */
+const wArc = (r: number, angles: number[]): [number, number][] =>
+  angles.map((a) => wOwn(r * Math.cos((a * Math.PI) / 180), 10 + r * Math.sin((a * Math.PI) / 180)))
+const WATERPOLO: Formation[] = [
+  f('att-3-3', [GK, wOpp(2.5, 4), wOpp(2.2, 10), wOpp(2.5, 16), wOpp(6, 5), wOpp(6.5, 10), wOpp(6, 15)], 'Attacco 3-3'),
+  f('att-4-2', [GK, wOpp(4.5, 2.5), wOpp(5.5, 7.5), wOpp(5.5, 12.5), wOpp(4.5, 17.5), wOpp(2, 7.5), wOpp(2, 12.5)], 'Attacco 4-2'),
+  f('sup-6-5', [GK, wOpp(2, 7), wOpp(2, 13), wOpp(5, 2.5), wOpp(5.5, 7.5), wOpp(5.5, 12.5), wOpp(5, 17.5)], 'Superiorità 6 contro 5'),
+  f('inf-5-6', [GK, wOwn(2, 8), wOwn(2, 12), wOwn(4.5, 5), wOwn(5, 10), wOwn(4.5, 15)], 'Inferiorità 5 contro 6'),
+  f('uomo', [GK, wOwn(2.8, 4.5), wOwn(2.7, 10.6), wOwn(2.8, 15.5), wOwn(5.5, 5.5), wOwn(6, 10), wOwn(5.5, 14.5)], 'Difesa a uomo'),
+  f('zona-m', [GK, wOwn(2.9, 10.6), wOwn(4, 3.5), wOwn(2.8, 7), wOwn(2.8, 13), wOwn(4, 16.5), wOwn(5.5, 10)], 'Difesa a zona M'),
+  f('ombrello', [GK, wOwn(2.6, 10.6), ...wArc(4.6, [-70, -35, 0, 35, 70])], 'Difesa a ombrello'),
+]
+
 const LIB: Record<string, Formation[]> = {
   soccer: SOCCER11,
   'soccer:9': SOCCER9,
@@ -118,6 +138,9 @@ const LIB: Record<string, Formation[]> = {
   volleyball: VOLLEY,
   icehockey: ICE,
   fieldhockey: SOCCER11,
+  waterpolo: WATERPOLO,
+  'waterpolo:25': WATERPOLO,
+  'waterpolo:youth': WATERPOLO,
 }
 
 /** Formazioni disponibili per sport e variante (la prima è sempre "Base"). */

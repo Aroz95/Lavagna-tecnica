@@ -120,3 +120,23 @@ describe('cambio campo', () => {
     expect(c.variant).toBe('7')
   })
 })
+
+describe('pallanuoto', () => {
+  it('tre vasche e formazioni da 7 (6 in inferiorità)', () => {
+    expect(variantsOf('waterpolo').map((v) => v.id)).toEqual([undefined, '25', 'youth'])
+    for (const v of [undefined, '25', 'youth']) {
+      const list = formationsFor('waterpolo', v)
+      expect(list.length).toBe(8)
+      for (const f of list) expect(f.pts.length, f.id).toBe(f.id === 'inf-5-6' ? 6 : 7)
+    }
+  })
+  it('calottine bianca e blu, portiere rosso', () => {
+    let b = newBoard('waterpolo')
+    expect(b.teamColors.A).toBe('#f5f5f5')
+    expect(b.teamColors.B).toBe('#1c3f94')
+    b = applyFormation(b, b.frames[0].id, 'B', formationsFor('waterpolo')[1].pts)
+    const pl = teamPlayers(b, 'B')
+    expect(pl[0].color).toBe('#d62828')
+    expect(pl[1].color).toBeUndefined()
+  })
+})
