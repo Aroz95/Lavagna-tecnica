@@ -18,8 +18,8 @@ export interface View {
 /** Fattore che rende pedine e frecce ben visibili anche su telefono. */
 export const TOKEN_SCALE = 1.6
 
-export function makeView(board: Pick<Board, 'sport' | 'view' | 'orientation'>): View {
-  const s = getSport(board.sport)
+export function makeView(board: Pick<Board, 'sport' | 'view' | 'orientation' | 'variant'>): View {
+  const s = getSport(board.sport, board.variant)
   const u = s.u * TOKEN_SCALE
   const m = Math.max(s.margin, u * 1.3)
   const x0 = board.view === 'half' ? s.L / 2 - m : -m

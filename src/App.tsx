@@ -3,22 +3,14 @@ import { Capacitor } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
 import { Editor } from './editor/Editor'
 import { Projects } from './screens/Projects'
-import { loadProjects, markSeeded, saveProjects, wasSeeded } from './model/storage'
+import { loadAll, markSeeded, saveProjects, saveRosters } from './model/storage'
 import { sampleProject } from './model/sample'
-import type { Project } from './model/types'
+import type { Project, Roster } from './model/types'
 import { Toast } from './ui/ui'
 
-function initialProjects(): Project[] {
-  const list = loadProjects()
-  if (list.length === 0 && !wasSeeded()) {
-    markSeeded()
-    return [sampleProject()]
-  }
-  return list
-}
-
 export default function App() {
-  const [projects, setProjects] = useState<Project[]>(initialProjects)
+  const [projects, setProjects] = useState<Project[] | null>(null)
+  const [rosters, setRosters] = useState<Roster[]>([])
   const [openId, setOpenId] = useState<string | null>(null)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
@@ -29,19 +21,42 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToastMsg(null), 2800)
   }, [])
 
-  // salvataggio automatico (con piccolo ritardo per non scrivere a ogni movimento)
+  // caricamento iniziale
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      if (!saveProjects(projects)) toast('Spazio esaurito: impossibile salvare')
-    }, 300)
-    return () => window.clearTimeout(t)
-  }, [projects, toast])
+    loadAll().then(({ projects: list, rosters: r, seeded }) => {
+      if (list.length === 0 && !seeded) {
+        markSeeded()
+        list = [sampleProject()]
+      }
+      setProjects(list)
+      setRosters(r)
+    })
+  }, [])
 
-  // salva subito quando l'app va in background
+  // salvataggio automatico (con piccolo ritardo per non scrivere a ogni movimento)
   const latest = useRef(projects)
   latest.current = projects
   useEffect(() => {
-    const flush = () => saveProjects(latest.current)
+    if (!projects) return
+    const t = window.setTimeout(() => {
+      saveProjects(projects).then((ok) => ok || toast('Spazio esaurito: impossibile salvare'))
+    }, 400)
+    return () => window.clearTimeout(t)
+  }, [projects, toast])
+
+  const rostersLoaded = useRef(false)
+  useEffect(() => {
+    if (!projects) return
+    if (!rostersLoaded.current) {
+      rostersLoaded.current = true
+      return
+    }
+    saveRosters(rosters)
+  }, [rosters, projects])
+
+  // salva subito quando l'app va in background
+  useEffect(() => {
+    const flush = () => latest.current && saveProjects(latest.current)
     document.addEventListener('visibilitychange', flush)
     window.addEventListener('pagehide', flush)
     return () => {
@@ -65,17 +80,27 @@ export default function App() {
   }, [openId])
 
   const upsert = useCallback((p: Project) => {
-    setProjects((list) => (list.some((x) => x.id === p.id) ? list.map((x) => (x.id === p.id ? p : x)) : [p, ...list]))
+    setProjects((list) => (list ?? []).some((x) => x.id === p.id) ? list!.map((x) => (x.id === p.id ? p : x)) : [p, ...(list ?? [])])
   }, [])
+
+  if (!projects) return <div className="loading">Caricamento…</div>
 
   const open = projects.find((p) => p.id === openId)
 
   return (
     <>
       {open ? (
-        <Editor key={open.id} project={open} onChange={upsert} onExit={() => setOpenId(null)} toast={toast} />
+        <Editor key={open.id} project={open} onChange={upsert} onExit={() => setOpenId(null)} toast={toast} rosters={rosters} onRosters={setRosters} />
       ) : (
-        <Projects projects={projects} onOpen={setOpenId} onSave={upsert} onDelete={(id) => setProjects((l) => l.filter((p) => p.id !== id))} toast={toast} />
+        <Projects
+          projects={projects}
+          onOpen={setOpenId}
+          onSave={upsert}
+          onDelete={(id) => setProjects((l) => (l ?? []).filter((p) => p.id !== id))}
+          toast={toast}
+          rosters={rosters}
+          onRosters={setRosters}
+        />
       )}
       <Toast text={toastMsg} />
     </>

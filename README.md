@@ -10,8 +10,15 @@ App originale (React + TypeScript), impacchettata per Android con Capacitor.
   Campi disegnati con le misure regolamentari (in metri).
 - **Vista campo**: intero, metà campo, senza linee; orientamento automatico/orizzontale/verticale;
   stile realistico, lavagna bianca o lavagna scura.
-- **Pedine**: squadra A, B, jolly/portiere, allenatore, palla specifica per sport; numerazione automatica,
-  etichette, colori, dimensione. "Schiera A/B" posiziona una formazione completa.
+- **Varianti e griglie**: calcio a 11/9/7, basket FIBA/NBA, pallavolo indoor/beach; griglie tattiche
+  (terzi, corridoi, terzi + corridoi, 18 zone numerate). Cambiando campo i contenuti vengono adattati.
+- **Pedine e divise**: squadra A, B, jolly/portiere, allenatore, palla specifica per sport. Pedina tonda o maglia,
+  7 fantasie (righe, strisce, metà, fascia, maniche, V) con secondo colore; numero e nome del giocatore.
+- **Formazioni**: libreria per sport (es. 11 moduli per il calcio a 11, difese/attacchi per basket e pallamano,
+  ricezioni per la pallavolo) applicabile alla squadra A o B nel fotogramma corrente.
+- **Rose giocatori**: rose salvate e riutilizzabili in tutti i progetti (colori, divisa, numeri e nomi).
+- **Effetti**: alone o faro sui giocatori; collegamenti e aree tra giocatori che seguono l'animazione.
+- **Personalizzazione**: immagine propria come campo (opacità, linee sopra o nascoste) e immagini come oggetti.
 - **Attrezzi**: cono, cinesino, paletto, porticina, porta, scaletta, ostacolo, sagoma, bandierina, cerchio (ruotabili).
 - **Disegno**: passaggio, movimento, conduzione (linea ondulata), tiro, linea, zone rettangolari/ovali con testo,
   testo libero, penna. Frecce curvabili (maniglia centrale), punte attivabili, spessore e colore.

@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { BoardSvg } from '../board/BoardSvg'
 import { cloneProject, newProject } from '../model/factory'
 import { projectFromFile, projectToFile } from '../model/storage'
-import type { Project, SportId } from '../model/types'
+import type { Project, Roster, SportId } from '../model/types'
 import { getSport } from '../sports/sports'
 import { pickTextFile, safeName, saveOrShare } from '../export/files'
 import { SportPicker } from '../editor/SportPicker'
+import { RostersSheet } from '../editor/Teams'
 import { Confirm, Icon, Sheet, TextPrompt } from '../ui/ui'
 
 interface Props {
@@ -14,9 +15,12 @@ interface Props {
   onSave: (p: Project) => void
   onDelete: (id: string) => void
   toast: (m: string) => void
+  rosters: Roster[]
+  onRosters: (r: Roster[]) => void
 }
 
-export function Projects({ projects, onOpen, onSave, onDelete, toast }: Props) {
+export function Projects({ projects, onOpen, onSave, onDelete, toast, rosters, onRosters }: Props) {
+  const [rosterOpen, setRosterOpen] = useState(false)
   const [creating, setCreating] = useState<{ step: 'sport' } | { step: 'name'; sport: SportId } | null>(null)
   const [menu, setMenu] = useState<Project | null>(null)
   const [renaming, setRenaming] = useState<Project | null>(null)
@@ -44,6 +48,7 @@ export function Projects({ projects, onOpen, onSave, onDelete, toast }: Props) {
           <p className="muted">Esercizi, schemi e animazioni per allenatori</p>
         </div>
         <div className="row">
+          <button className="btn" onClick={() => setRosterOpen(true)}><Icon name="team" size={18} /> Rose</button>
           <button className="btn" onClick={importFile}><Icon name="import" size={18} /> Importa</button>
           <button className="btn primary" onClick={() => setCreating({ step: 'sport' })}><Icon name="plus" size={18} /> Nuovo</button>
         </div>
@@ -78,6 +83,7 @@ export function Projects({ projects, onOpen, onSave, onDelete, toast }: Props) {
         })}
       </div>
 
+      {rosterOpen && <RostersSheet rosters={rosters} onRosters={onRosters} onClose={() => setRosterOpen(false)} toast={toast} />}
       {creating?.step === 'sport' && (
         <Sheet title="Nuovo progetto – scegli lo sport" onClose={() => setCreating(null)} wide>
           <SportPicker onPick={(id) => setCreating({ step: 'name', sport: id })} />

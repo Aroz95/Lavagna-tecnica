@@ -41,6 +41,7 @@ export type PieceKind =
   | 'mannequin'
   | 'flag'
   | 'ring'
+  | 'image'
 
 export interface Piece {
   id: string
@@ -53,7 +54,15 @@ export interface Piece {
   size: number
   /** rotazione in gradi nel sistema del campo */
   rotation: number
+  /** nome del giocatore (mostrato sotto la pedina) */
+  name?: string
+  /** effetto di evidenziazione */
+  highlight?: Highlight
+  /** per kind 'image': id dell'immagine in board.images */
+  imageId?: string
 }
+
+export type Highlight = 'ring' | 'spot'
 
 export type DrawingKind =
   | 'pass'
@@ -65,6 +74,8 @@ export type DrawingKind =
   | 'ellipse'
   | 'text'
   | 'pen'
+  | 'link'
+  | 'shape'
 
 export interface Drawing {
   id: string
@@ -81,6 +92,9 @@ export interface Drawing {
   frame: string | null
   arrowStart?: boolean
   arrowEnd?: boolean
+  /** link/shape: pedine collegate, seguono le posizioni animate */
+  pieceIds?: string[]
+  dashed?: boolean
 }
 
 export interface FramePos {
@@ -99,6 +113,32 @@ export interface Frame {
 export type FieldView = 'full' | 'half' | 'plain'
 export type Orientation = 'auto' | 'h' | 'v'
 export type BoardTheme = 'real' | 'white' | 'chalk'
+export type Overlay = 'none' | 'thirds' | 'channels' | 'zones' | 'grid'
+
+export type KitStyle = 'disc' | 'shirt'
+export type KitPattern = 'plain' | 'stripes' | 'hoops' | 'halves' | 'sash' | 'sleeves' | 'chevron'
+
+export interface Kit {
+  style: KitStyle
+  pattern: KitPattern
+  /** secondo colore (fantasia, maniche, numero) */
+  secondary: string
+}
+
+export interface ImageAsset {
+  /** data URL (jpeg/png) */
+  src: string
+  w: number
+  h: number
+}
+
+export interface Background {
+  imageId: string
+  /** opacità 0..1 */
+  opacity: number
+  /** nascondere le linee del campo */
+  hideLines: boolean
+}
 
 export interface Board {
   id: string
@@ -108,6 +148,13 @@ export interface Board {
   orientation: Orientation
   theme: BoardTheme
   teamColors: Record<Team, string>
+  /** variante del campo (es. calcio a 7); assente = standard */
+  variant?: string
+  overlay?: Overlay
+  kits?: Record<Team, Kit>
+  showNames?: boolean
+  images?: Record<string, ImageAsset>
+  background?: Background | null
   pieces: Piece[]
   drawings: Drawing[]
   frames: Frame[]
@@ -120,4 +167,19 @@ export interface Project {
   createdAt: number
   updatedAt: number
   boards: Board[]
+}
+
+export interface RosterPlayer {
+  number: string
+  name: string
+}
+
+/** Rosa salvata e riutilizzabile in tutti i progetti. */
+export interface Roster {
+  id: string
+  name: string
+  color: string
+  kit: Kit
+  players: RosterPlayer[]
+  updatedAt: number
 }

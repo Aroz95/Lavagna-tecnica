@@ -4,7 +4,7 @@ import { ctrlThrough, dist } from '../board/geometry'
 import { makeView } from '../board/view'
 import { stateAt, totalDuration } from '../model/anim'
 import { addPieceToBoard, newDrawing, newFrame, newPiece, nextNumber, removeItem, uid } from '../model/factory'
-import type { Board, Drawing, Project, Pt } from '../model/types'
+import type { Board, Drawing, DrawingKind, Project, Pt, Roster } from '../model/types'
 import { projectToFile } from '../model/storage'
 import { getSport } from '../sports/sports'
 import { boardToPng } from '../export/render'
@@ -13,9 +13,11 @@ import { safeName, saveOrShare } from '../export/files'
 import { Icon, IconButton, Sheet, Swatches } from '../ui/ui'
 import { PropsPanel } from './PropsPanel'
 import { BoardsSheet, NotesSheet, SettingsSheet } from './Sheets'
+import { FormationsSheet, RostersSheet } from './Teams'
+import { fileToAsset, pickImageFile } from '../export/images'
 import { ERASE, GROUP_LABEL, SELECT, TOOLS, ToolIcon, type Tool, type ToolGroup } from './tools'
 
-type SheetId = 'boards' | 'settings' | 'notes' | 'export'
+type SheetId = 'boards' | 'settings' | 'notes' | 'export' | 'formations' | 'rosters'
 
 type Gesture =
   | { t: 'piece'; id: string; off: Pt; moved: boolean; snap: boolean }
@@ -32,9 +34,11 @@ interface Props {
   onChange: (p: Project) => void
   onExit: () => void
   toast: (msg: string) => void
+  rosters: Roster[]
+  onRosters: (r: Roster[]) => void
 }
 
-export function Editor({ project, onChange, onExit, toast }: Props) {
+export function Editor({ project, onChange, onExit, toast, rosters, onRosters }: Props) {
   const [bi, setBi] = useState(0)
   const board = project.boards[Math.min(bi, project.boards.length - 1)]
   const [fi, setFi] = useState(0)
@@ -176,8 +180,10 @@ export function Editor({ project, onChange, onExit, toast }: Props) {
   /** lavagna con orientamento 'auto' risolto in base allo spazio disponibile */
   const shown: Board = useMemo(() => (board.orientation === 'auto' ? { ...board, orientation: portrait ? 'v' : 'h' } : board), [board, portrait])
   const view = useMemo(() => makeView(shown), [shown])
-  const sport = getSport(board.sport)
+  const sport = getSport(board.sport, board.variant)
   const g = useRef<Gesture | null>(null)
+  /** collegamento tra pedine in costruzione */
+  const linkDraft = useRef<{ kind: DrawingKind; first?: string; drawingId?: string } | null>(null)
 
   const toField = (e: { clientX: number; clientY: number }): Pt => {
     const svg = svgRef.current
@@ -224,6 +230,30 @@ export function Editor({ project, onChange, onExit, toast }: Props) {
       }
       return
     }
+    if (tool.type === 'draw' && (tool.kind === 'link' || tool.kind === 'shape')) {
+      const dr = linkDraft.current
+      if (!pid) {
+        linkDraft.current = null
+        setSel(null)
+        return
+      }
+      const existing = dr?.kind === tool.kind && dr.drawingId ? b.drawings.find((d) => d.id === dr.drawingId) : undefined
+      if (existing) {
+        if (!existing.pieceIds!.includes(pid)) commit(updDrawing(b, existing.id, (d) => ({ ...d, pieceIds: [...d.pieceIds!, pid] })))
+        setSel(existing.id)
+        return
+      }
+      if (dr?.kind === tool.kind && dr.first && dr.first !== pid && b.pieces.some((p) => p.id === dr.first)) {
+        const d: Drawing = { ...newDrawing(tool.kind, [], drawColor, null), pieceIds: [dr.first, pid] }
+        commit({ ...b, drawings: [...b.drawings, d] })
+        linkDraft.current = { kind: tool.kind, drawingId: d.id }
+        setSel(d.id)
+        return
+      }
+      linkDraft.current = { kind: tool.kind, first: pid }
+      setSel(pid)
+      return
+    }
     if (tool.type === 'draw') {
       if (tool.kind === 'text') {
         const d = newDrawing('text', [p], drawColor, frame.id)
@@ -248,6 +278,10 @@ export function Editor({ project, onChange, onExit, toast }: Props) {
     }
     if (did && tool.type === 'select') {
       const d = b.drawings.find((x) => x.id === did)
+      if (d?.pieceIds) {
+        setSel(did) // i collegamenti seguono i giocatori: si selezionano ma non si trascinano
+        return
+      }
       if (d) {
         snapshot()
         g.current = { t: 'drawing', id: did, start: p, orig: d, moved: false }
@@ -444,9 +478,32 @@ export function Editor({ project, onChange, onExit, toast }: Props) {
     setPlaying(false)
   }
 
+  const addImage = async () => {
+    const file = await pickImageFile()
+    if (!file) return
+    try {
+      const asset = await fileToAsset(file, 384, 'png')
+      const b = boardRef.current
+      const imgId = uid('i')
+      const piece = { ...newPiece('image'), imageId: imgId, size: 1.5 }
+      const at = { x: b.view === 'half' ? sport.L * 0.75 : sport.L / 2, y: sport.W / 2 }
+      commit(addPieceToBoard({ ...b, images: { ...(b.images ?? {}), [imgId]: asset } }, piece, at))
+      setSel(piece.id)
+      setTool(SELECT)
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Immagine non valida')
+    }
+  }
+
   const pickTool = (t: Tool) => {
+    linkDraft.current = null
+    if (t.type === 'image') {
+      addImage()
+      return
+    }
     setTool(t)
     if (t.type !== 'select') setSel(null)
+    if (t.type === 'draw' && (t.kind === 'link' || t.kind === 'shape')) toast('Tocca i giocatori uno dopo l’altro, poi il campo vuoto per finire')
   }
 
   const selectedExists = !!sel && (board.pieces.some((p) => p.id === sel) || board.drawings.some((d) => d.id === sel))
@@ -504,7 +561,7 @@ export function Editor({ project, onChange, onExit, toast }: Props) {
         <div className="tool-head">
           {[SELECT, ERASE].map((t) => (
             <button key={t.id} className={`tool ${tool.id === t.id ? 'on' : ''}`} onClick={() => pickTool(t)} title={t.label} aria-label={t.label}>
-              <ToolIcon tool={t} teamColors={board.teamColors} ball={sport.ball} drawColor={drawColor} />
+              <ToolIcon tool={t} teamColors={board.teamColors} ball={sport.ball} drawColor={drawColor} kits={board.kits} />
             </button>
           ))}
           <div className="color-pick">
@@ -528,7 +585,7 @@ export function Editor({ project, onChange, onExit, toast }: Props) {
         <div className="tool-list">
           {TOOLS[group].map((t) => (
             <button key={t.id} className={`tool ${tool.id === t.id ? 'on' : ''}`} onClick={() => pickTool(t)} title={t.label} aria-label={t.label}>
-              <ToolIcon tool={t} teamColors={board.teamColors} ball={sport.ball} drawColor={drawColor} />
+              <ToolIcon tool={t} teamColors={board.teamColors} ball={sport.ball} drawColor={drawColor} kits={board.kits} />
               <span>{t.label}</span>
             </button>
           ))}
@@ -566,7 +623,15 @@ export function Editor({ project, onChange, onExit, toast }: Props) {
       </footer>
 
       {sheet === 'boards' && <BoardsSheet project={project} current={bi} onSelect={selectBoard} onProject={(p) => { projectRef.current = p; onChange(p) }} onClose={() => setSheet(null)} />}
-      {sheet === 'settings' && <SettingsSheet board={board} onCommit={commit} onClose={() => setSheet(null)} />}
+      {sheet === 'settings' && (
+        <SettingsSheet board={board} onCommit={commit} onClose={() => setSheet(null)} onFormations={() => setSheet('formations')} onRosters={() => setSheet('rosters')} toast={toast} />
+      )}
+      {sheet === 'formations' && (
+        <FormationsSheet board={board} frameId={frame.id} rosters={rosters} onCommit={commit} onClose={() => setSheet(null)} />
+      )}
+      {sheet === 'rosters' && (
+        <RostersSheet rosters={rosters} onRosters={onRosters} board={board} onCommit={commit} onClose={() => setSheet(null)} toast={toast} />
+      )}
       {sheet === 'notes' && <NotesSheet board={board} begin={snapshot} live={writeBoard} onClose={() => setSheet(null)} />}
       {sheet === 'export' && (
         <Sheet title="Esporta e condividi" onClose={() => !busy && setSheet(null)}>

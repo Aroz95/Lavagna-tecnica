@@ -15,6 +15,11 @@ export type BallStyle = 'soccer' | 'basket' | 'puck' | 'oval' | 'tennis' | 'voll
 
 export interface SportDef {
   id: SportId
+  /** id della variante (assente = standard) */
+  variantId?: string
+  variantName?: string
+  /** confini dei corridoi (y in metri) per la griglia tattica; default: quinti */
+  channels?: number[]
   name: string
   emoji: string
   /** lunghezza (x) e larghezza (y) in metri dell'area disegnata */
@@ -94,36 +99,63 @@ const Posts = ({ x, cy, w, c, lw }: { x: number; cy: number; w: number; c: Field
 )
 
 // ---------------------------------------------------------------- calcio
-const soccer: SportDef = {
-  id: 'soccer', name: 'Calcio', emoji: '⚽',
-  L: 105, W: 68, margin: 4, surface: '#3f8f3f', surround: '#367d36', stripes: true,
-  lw: 0.18, u: 1.45, ball: 'soccer',
-  lineup: [[0.04, 1], [0.18, 4], [0.3, 3], [0.42, 3]],
-  markings: (c, lw) => {
-    const L = 105, W = 68, cy = W / 2
-    return (
+interface SoccerOpts {
+  L: number; W: number
+  /** area di rigore e area di porta: [profondità, larghezza] */
+  pa: [number, number]; ga: [number, number]
+  spot: number; circle: number; goal: number; goalDepth: number
+  u: number; lw: number; margin: number
+  lineup: [number, number][]
+  variantId?: string; variantName: string
+}
+
+/** Campo da calcio parametrico (11, 9, 7). */
+function soccerPitch(o: SoccerOpts): SportDef {
+  const { L, W } = o
+  const cy = W / 2
+  const arcA = o.pa[0] - o.spot < o.circle ? (Math.acos((o.pa[0] - o.spot) / o.circle) * 180) / Math.PI : 0
+  return {
+    id: 'soccer', name: 'Calcio', emoji: '⚽', variantId: o.variantId, variantName: o.variantName,
+    L, W, margin: o.margin, surface: '#3f8f3f', surround: '#367d36', stripes: true,
+    lw: o.lw, u: o.u, ball: 'soccer',
+    lineup: o.lineup,
+    channels: [cy - o.pa[1] / 2, cy - o.ga[1] / 2, cy + o.ga[1] / 2, cy + o.pa[1] / 2],
+    markings: (c, lw) => (
       <g stroke={c.line} strokeWidth={lw} fill="none">
         <rect x={0} y={0} width={L} height={W} />
         <line x1={L / 2} y1={0} x2={L / 2} y2={W} />
-        <circle cx={L / 2} cy={cy} r={9.15} />
-        <Dot x={L / 2} y={cy} r={0.35} fill={c.line} />
+        <circle cx={L / 2} cy={cy} r={o.circle} />
+        <Dot x={L / 2} y={cy} r={o.circle * 0.038} fill={c.line} />
         <Both L={L}>
-          <rect x={0} y={cy - 20.16} width={16.5} height={40.32} />
-          <rect x={0} y={cy - 9.16} width={5.5} height={18.32} />
-          <Dot x={11} y={cy} r={0.3} fill={c.line} />
-          <path d={arc(11, cy, 9.15, -53.13, 53.13)} />
+          <rect x={0} y={cy - o.pa[1] / 2} width={o.pa[0]} height={o.pa[1]} />
+          <rect x={0} y={cy - o.ga[1] / 2} width={o.ga[0]} height={o.ga[1]} />
+          <Dot x={o.spot} y={cy} r={o.circle * 0.033} fill={c.line} />
+          {arcA > 0 && <path d={arc(o.spot, cy, o.circle, -arcA, arcA)} />}
           <path d={arc(0, 0, 1, 0, 90)} />
           <path d={arc(0, W, 1, -90, 0)} />
         </Both>
       </g>
-    )
-  },
-  extras: (c, lw) => (
-    <Both L={105}>
-      <Goal cy={34} w={7.32} depth={2} c={c} lw={lw} />
-    </Both>
-  ),
+    ),
+    extras: (c, lw) => (
+      <Both L={L}>
+        <Goal cy={cy} w={o.goal} depth={o.goalDepth} c={c} lw={lw} />
+      </Both>
+    ),
+  }
 }
+
+const soccer = soccerPitch({
+  L: 105, W: 68, pa: [16.5, 40.32], ga: [5.5, 18.32], spot: 11, circle: 9.15, goal: 7.32, goalDepth: 2,
+  u: 1.45, lw: 0.18, margin: 4, lineup: [[0.04, 1], [0.18, 4], [0.3, 3], [0.42, 3]], variantName: 'Calcio a 11',
+})
+const soccer9 = soccerPitch({
+  L: 70, W: 50, pa: [13, 30], ga: [5, 14], spot: 9, circle: 7, goal: 6, goalDepth: 1.6,
+  u: 1.05, lw: 0.14, margin: 3, lineup: [[0.05, 1], [0.2, 3], [0.33, 3], [0.44, 2]], variantId: '9', variantName: 'Calcio a 9',
+})
+const soccer7 = soccerPitch({
+  L: 60, W: 40, pa: [11, 24], ga: [4, 10], spot: 9, circle: 6, goal: 6, goalDepth: 1.5,
+  u: 0.9, lw: 0.12, margin: 2.5, lineup: [[0.05, 1], [0.2, 3], [0.34, 2], [0.45, 1]], variantId: '7', variantName: 'Calcio a 7',
+})
 
 // ---------------------------------------------------------------- calcio a 5
 const futsal: SportDef = {
@@ -188,35 +220,53 @@ const handball: SportDef = {
 }
 
 // ---------------------------------------------------------------- basket (FIBA)
-const basketball: SportDef = {
-  id: 'basketball', name: 'Basket', emoji: '🏀',
-  colors: { area: 'rgba(160,60,30,0.55)', red: '#e8590c' },
-  L: 28, W: 15, margin: 1.5, surface: '#d9a066', surround: '#b9824d',
-  lw: 0.06, u: 0.42, ball: 'basket',
-  lineup: [[0.12, 2], [0.28, 2], [0.42, 1]],
-  markings: (c, lw) => {
-    const L = 28, W = 15, cy = 7.5
-    const bx = 1.575
-    return (
+interface BasketOpts {
+  L: number; W: number
+  laneW: number; laneD: number; ft: number
+  basket: number; board: number; three: number; corner: number; restricted: number
+  variantId?: string; variantName: string
+}
+
+/** Campo da basket parametrico (FIBA, NBA). */
+function basketCourt(o: BasketOpts): SportDef {
+  const { L, W } = o
+  const cy = W / 2
+  const dy = cy - o.corner
+  const dx = Math.sqrt(o.three * o.three - dy * dy)
+  const a3 = (Math.atan2(dy, dx) * 180) / Math.PI
+  return {
+    id: 'basketball', name: 'Basket', emoji: '🏀', variantId: o.variantId, variantName: o.variantName,
+    L, W, margin: 1.5, surface: '#d9a066', surround: '#b9824d',
+    colors: { area: 'rgba(160,60,30,0.55)', red: '#e8590c' },
+    lw: 0.06, u: 0.42, ball: 'basket',
+    lineup: [[0.12, 2], [0.28, 2], [0.42, 1]],
+    markings: (c, lw) => (
       <g stroke={c.line} strokeWidth={lw} fill="none">
         <rect x={0} y={0} width={L} height={W} />
         <line x1={L / 2} y1={0} x2={L / 2} y2={W} />
-        <circle cx={L / 2} cy={cy} r={1.8} />
+        <circle cx={L / 2} cy={cy} r={o.ft} />
         <Both L={L}>
-          <rect x={0} y={cy - 2.45} width={5.8} height={4.9} fill={c.area} />
-          <path d={arc(5.8, cy, 1.8, -90, 90)} />
-          <path d={arc(5.8, cy, 1.8, 90, 270)} strokeDasharray="0.3 0.25" />
-          <line x1={0} y1={0.9} x2={2.99} y2={0.9} />
-          <line x1={0} y1={W - 0.9} x2={2.99} y2={W - 0.9} />
-          <path d={arc(bx, cy, 6.75, -77.9, 77.9)} />
-          <path d={arc(bx, cy, 1.25, -90, 90)} />
-          <line x1={1.2} y1={cy - 0.9} x2={1.2} y2={cy + 0.9} stroke={c.goal} strokeWidth={lw * 1.6} />
-          <circle cx={bx} cy={cy} r={0.23} stroke={c.red} strokeWidth={lw * 1.2} />
+          <rect x={0} y={cy - o.laneW / 2} width={o.laneD} height={o.laneW} fill={c.area} />
+          <path d={arc(o.laneD, cy, o.ft, -90, 90)} />
+          <path d={arc(o.laneD, cy, o.ft, 90, 270)} strokeDasharray="0.3 0.25" />
+          <line x1={0} y1={o.corner} x2={o.basket + dx} y2={o.corner} />
+          <line x1={0} y1={W - o.corner} x2={o.basket + dx} y2={W - o.corner} />
+          <path d={arc(o.basket, cy, o.three, -a3, a3)} />
+          <path d={arc(o.basket, cy, o.restricted, -90, 90)} />
+          <line x1={o.board} y1={cy - 0.9} x2={o.board} y2={cy + 0.9} stroke={c.goal} strokeWidth={lw * 1.6} />
+          <circle cx={o.basket} cy={cy} r={0.23} stroke={c.red} strokeWidth={lw * 1.2} />
         </Both>
       </g>
-    )
-  },
+    ),
+  }
 }
+
+const basketball = basketCourt({
+  L: 28, W: 15, laneW: 4.9, laneD: 5.8, ft: 1.8, basket: 1.575, board: 1.2, three: 6.75, corner: 0.9, restricted: 1.25, variantName: 'FIBA',
+})
+const basketNBA = basketCourt({
+  L: 28.65, W: 15.24, laneW: 4.88, laneD: 5.79, ft: 1.83, basket: 1.6, board: 1.22, three: 7.24, corner: 0.91, restricted: 1.22, variantId: 'nba', variantName: 'NBA',
+})
 
 // ---------------------------------------------------------------- hockey su ghiaccio
 const icehockey: SportDef = {
@@ -367,6 +417,26 @@ const volleyball: SportDef = {
       <line x1={9} y1={-1} x2={9} y2={10} stroke={c.goal} strokeWidth={lw * 3} />
       <Dot x={9} y={-1} r={0.12} fill={c.goal} />
       <Dot x={9} y={10} r={0.12} fill={c.goal} />
+    </g>
+  ),
+}
+
+const beachVolley: SportDef = {
+  id: 'volleyball', name: 'Pallavolo', emoji: '🏐', variantId: 'beach', variantName: 'Beach volley',
+  L: 16, W: 8, margin: 3, surface: '#ead59f', surround: '#dcc48a',
+  colors: { line: '#2c5aa0', goal: '#1b1b1b' },
+  lw: 0.05, u: 0.36, ball: 'volley',
+  lineup: [[0.2, 2]],
+  markings: (c, lw) => (
+    <g stroke={c.line} strokeWidth={lw * 1.5} fill="none">
+      <rect x={0} y={0} width={16} height={8} />
+    </g>
+  ),
+  extras: (c, lw) => (
+    <g>
+      <line x1={8} y1={-1} x2={8} y2={9} stroke={c.goal} strokeWidth={lw * 3} />
+      <Dot x={8} y={-1} r={0.12} fill={c.goal} />
+      <Dot x={8} y={9} r={0.12} fill={c.goal} />
     </g>
   ),
 }
@@ -598,7 +668,28 @@ export const SPORTS: SportDef[] = [
   americanfootball, gaa, lacrosse, floorball, beachsoccer, tennis, padel, badminton, blank,
 ]
 
+const VARIANTS: Partial<Record<SportId, SportDef[]>> = {
+  soccer: [soccer9, soccer7],
+  basketball: [basketNBA],
+  volleyball: [beachVolley],
+}
+
 const byId = new Map(SPORTS.map((s) => [s.id, s]))
-export function getSport(id: string): SportDef {
-  return byId.get(id as SportId) ?? soccer
+
+/** Definizione dello sport, eventualmente nella variante indicata. */
+export function getSport(id: string, variant?: string): SportDef {
+  const base = byId.get(id as SportId) ?? soccer
+  if (variant) {
+    const v = VARIANTS[base.id]?.find((x) => x.variantId === variant)
+    if (v) return v
+  }
+  return base
+}
+
+/** Varianti disponibili per uno sport (la prima è quella standard). */
+export function variantsOf(id: SportId): { id: string | undefined; name: string }[] {
+  const base = getSport(id)
+  const extra = VARIANTS[id] ?? []
+  if (!extra.length) return []
+  return [{ id: undefined, name: base.variantName ?? 'Standard' }, ...extra.map((v) => ({ id: v.variantId, name: v.variantName ?? v.variantId! }))]
 }

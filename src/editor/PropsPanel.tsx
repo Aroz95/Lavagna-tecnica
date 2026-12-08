@@ -1,4 +1,4 @@
-import type { Board, Drawing, DrawingKind, Piece } from '../model/types'
+import type { Board, Drawing, DrawingKind, Highlight, Piece } from '../model/types'
 import { Icon, Swatches } from '../ui/ui'
 
 interface Props {
@@ -45,11 +45,22 @@ export function PropsPanel({ board, selId, frameId, begin, live, commit, onDelet
       {piece && (
         <>
           {piece.kind === 'player' && (
-            <label className="field-inline">
-              <span>Etichetta</span>
-              <input value={piece.label ?? ''} maxLength={4} onFocus={begin} onChange={(e) => setPiece({ label: e.target.value }, false)} />
-            </label>
+            <>
+              <label className="field-inline">
+                <span>N°</span>
+                <input className="num" value={piece.label ?? ''} maxLength={4} onFocus={begin} onChange={(e) => setPiece({ label: e.target.value }, false)} />
+              </label>
+              <label className="field-inline">
+                <span>Nome</span>
+                <input className="name" value={piece.name ?? ''} maxLength={24} onFocus={begin} onChange={(e) => setPiece({ name: e.target.value || undefined }, false)} />
+              </label>
+            </>
           )}
+          {(['ring', 'spot'] as Highlight[]).map((h) => (
+            <button key={h} className={`chip ${piece.highlight === h ? 'on' : ''}`} onClick={() => setPiece({ highlight: piece.highlight === h ? undefined : h })}>
+              {h === 'ring' ? '◎ Alone' : '✦ Faro'}
+            </button>
+          ))}
           <Swatches value={piece.color} onChange={(c) => setPiece({ color: c })} />
           {piece.color && (
             <button className="chip" onClick={() => setPiece({ color: undefined })}>Colore squadra</button>
@@ -59,7 +70,7 @@ export function PropsPanel({ board, selId, frameId, begin, live, commit, onDelet
             <span>Dim.</span>
             <button onClick={() => setPiece({ size: Math.min(2.5, +(piece.size + 0.15).toFixed(2)) })}>+</button>
           </div>
-          {piece.kind !== 'player' && piece.kind !== 'ball' && (
+          {piece.kind !== 'player' && piece.kind !== 'ball' && piece.kind !== 'image' && (
             <div className="stepper" aria-label="Rotazione">
               <button onClick={() => setPiece({ rotation: (piece.rotation - 15 + 360) % 360 })}><Icon name="rotl" size={18} /></button>
               <span>{Math.round(piece.rotation)}°</span>
@@ -96,6 +107,9 @@ export function PropsPanel({ board, selId, frameId, begin, live, commit, onDelet
             <span>{drawing.kind === 'text' ? 'Dim.' : 'Spess.'}</span>
             <button onClick={() => setDrawing({ width: Math.min(3, +(drawing.width + 0.2).toFixed(2)) })}>+</button>
           </div>
+          {drawing.pieceIds && (
+            <button className={`chip ${drawing.dashed ? 'on' : ''}`} onClick={() => setDrawing({ dashed: !drawing.dashed })}>Tratteggio</button>
+          )}
           {LINE_KINDS.some((l) => l.k === drawing.kind) && (
             <>
               <button className={`chip ${drawing.arrowStart ? 'on' : ''}`} onClick={() => setDrawing({ arrowStart: !drawing.arrowStart })}>◀ Punta</button>

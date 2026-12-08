@@ -107,6 +107,19 @@ export function DrawingGlyph({ d, pts, ctrl, u, selected }: { d: Drawing; pts: P
         </g>
       )
     }
+    case 'link':
+    case 'shape': {
+      if (pts.length < 2) return null
+      const closed = d.kind === 'shape' && pts.length > 2
+      const dd = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(3)} ${p.y.toFixed(3)}`).join('') + (closed ? 'Z' : '')
+      return (
+        <g style={sel}>
+          {closed && <path d={dd} fill={d.color} fillOpacity={0.25} stroke="none" {...hit} />}
+          <path d={dd} fill="none" stroke="transparent" strokeWidth={hitW} {...hit} />
+          <path d={dd} fill="none" stroke={d.color} strokeWidth={w * 0.9} strokeLinejoin="round" strokeLinecap="round" strokeDasharray={d.dashed ? `${u * 0.45} ${u * 0.3}` : undefined} />
+        </g>
+      )
+    }
     case 'pen': {
       if (pts.length < 2) return null
       const dd = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(3)} ${p.y.toFixed(3)}`).join('')

@@ -234,3 +234,23 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
   .tool span { display: none; }
   .props { bottom: 4px; padding: 5px 8px; gap: 6px; }
 }
+
+/* ---------------------------------------------------------- blocco A */
+.loading { height: 100%; display: grid; place-items: center; color: var(--muted); }
+.small { font-size: 13px; }
+.row.space { justify-content: space-between; }
+.form h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); margin: 8px 0 -4px; }
+.form input[type=range] { flex: 1; max-width: 220px; accent-color: var(--accent); }
+.kit-editor { display: flex; flex-direction: column; gap: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.kit-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kit-row > span { color: var(--muted); font-size: 13px; min-width: 64px; }
+.patterns { display: flex; gap: 4px; flex-wrap: wrap; }
+.pattern { padding: 2px; border-radius: 10px; border: 2px solid transparent; background: var(--panel-2); cursor: pointer; display: grid; }
+.pattern.on { border-color: var(--sel); }
+.formation-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
+.roster-list { display: flex; flex-direction: column; gap: 6px; }
+.roster-row { display: flex; gap: 6px; align-items: center; }
+.roster-row input { flex: 1; min-width: 0; height: 38px; }
+.roster-row input.num, .field-inline input.num { width: 52px; flex: none; text-align: center; }
+.field-inline input.name { width: 120px; }
+.list li > svg { flex: none; }

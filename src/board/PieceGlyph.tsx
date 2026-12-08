@@ -1,5 +1,6 @@
+import { useId } from 'react'
 import type { BallStyle } from '../sports/sports'
-import type { Piece, PieceKind, Team } from '../model/types'
+import type { ImageAsset, Kit, KitPattern, Piece, PieceKind, Team } from '../model/types'
 
 export const PIECE_DEFAULT_COLOR: Record<PieceKind, string> = {
   player: '#d62828',
@@ -14,6 +15,7 @@ export const PIECE_DEFAULT_COLOR: Record<PieceKind, string> = {
   mannequin: '#1e3a8a',
   flag: '#ff3b30',
   ring: '#ff2d55',
+  image: '#ffffff',
 }
 
 export function pieceColor(p: Piece, teamColors: Record<Team, string>): string {
@@ -105,23 +107,91 @@ function Ball({ R, style }: { R: number; style: BallStyle }) {
   }
 }
 
+// Sagoma di una maglia (unità = R).
+const SHIRT = 'M-0.36 -0.96Q0 -0.68 0.36 -0.96L0.96 -0.72L1.18 -0.12L0.74 0L0.74 0.98L-0.74 0.98L-0.74 0L-1.18 -0.12L-0.96 -0.72Z'
+const SLEEVES = 'M0.36 -0.96L0.96 -0.72L1.18 -0.12L0.74 0L0.6 -0.55ZM-0.36 -0.96L-0.96 -0.72L-1.18 -0.12L-0.74 0L-0.6 -0.55Z'
+
+function Pattern({ pattern, color }: { pattern: KitPattern; color: string }) {
+  switch (pattern) {
+    case 'stripes':
+      return <g fill={color}>{[-0.9, -0.45, 0, 0.45, 0.9].map((x) => <rect key={x} x={x - 0.1} y={-1.2} width={0.2} height={2.4} />)}</g>
+    case 'hoops':
+      return <g fill={color}>{[-0.7, -0.2, 0.3, 0.8].map((y) => <rect key={y} x={-1.3} y={y - 0.12} width={2.6} height={0.24} />)}</g>
+    case 'halves':
+      return <rect x={-1.3} y={-1.2} width={1.3} height={2.4} fill={color} />
+    case 'sash':
+      return <path d="M-1.3 -0.75L-0.95 -1.2L1.3 0.8L1 1.2Z" fill={color} />
+    case 'sleeves':
+      return <path d={SLEEVES} fill={color} />
+    case 'chevron':
+      return <path d="M-1.3 -0.6L0 0.2L1.3 -0.6L1.3 -0.2L0 0.6L-1.3 -0.2Z" fill={color} />
+    default:
+      return null
+  }
+}
+
+/** Pedina giocatore: disco o maglia, con fantasia e numero. */
+function Player({ R, color, kit, label }: { R: number; color: string; kit?: Kit; label: string }) {
+  const id = 'k' + useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const style = kit?.style ?? 'disc'
+  const pattern = kit?.pattern ?? 'plain'
+  const sec = kit?.secondary ?? '#ffffff'
+  const fs = label.length > 2 ? 0.75 : 1
+  const numFill = pattern === 'plain' || pattern === 'sleeves' ? (Math.abs(lum(sec) - lum(color)) > 60 ? sec : textOn(color)) : '#ffffff'
+  const shape = style === 'shirt' ? <path d={SHIRT} /> : <circle r={1} />
+  return (
+    <g transform={`scale(${R})`}>
+      <defs>
+        <clipPath id={id}>{shape}</clipPath>
+      </defs>
+      {style === 'shirt' ? <path d={SHIRT} fill={color} /> : <circle r={1} fill={color} />}
+      {pattern !== 'plain' && (
+        <g clipPath={`url(#${id})`}>
+          <Pattern pattern={pattern} color={sec} />
+        </g>
+      )}
+      {style === 'shirt' ? (
+        <path d={SHIRT} fill="none" stroke="#fff" strokeWidth={0.1} strokeLinejoin="round" />
+      ) : (
+        <circle r={1} fill="none" stroke="#fff" strokeWidth={0.13} />
+      )}
+      {label && (
+        <text
+          y={style === 'shirt' ? 0.12 : 0.04}
+          fontSize={fs * (style === 'shirt' ? 0.9 : 1.05)}
+          fontWeight={800}
+          fill={numFill}
+          stroke={numFill === '#ffffff' && pattern !== 'plain' ? 'rgba(0,0,0,0.6)' : 'none'}
+          strokeWidth={0.12}
+          paintOrder="stroke"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontFamily="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+        >
+          {label}
+        </text>
+      )}
+    </g>
+  )
+}
+
+function lum(hex: string): number {
+  const h = hex.replace('#', '')
+  if (h.length < 6) return 255
+  return 0.299 * parseInt(h.slice(0, 2), 16) + 0.587 * parseInt(h.slice(2, 4), 16) + 0.114 * parseInt(h.slice(4, 6), 16)
+}
+
 /** Disegno di un pezzo centrato in (0,0), raggio base R. */
-export function PieceGlyph({ piece, R, color, ball }: { piece: Piece; R: number; color: string; ball: BallStyle }) {
+export function PieceGlyph({ piece, R, color, ball, kit, image }: { piece: Piece; R: number; color: string; ball: BallStyle; kit?: Kit; image?: ImageAsset }) {
   const sw = R * 0.1
   switch (piece.kind) {
-    case 'player': {
-      const label = piece.label ?? ''
-      const fs = label.length > 2 ? R * 0.8 : R * 1.05
-      return (
-        <g>
-          <circle r={R} fill={color} stroke="#fff" strokeWidth={R * 0.13} />
-          {label && (
-            <text y={R * 0.04} fontSize={fs} fontWeight={700} fill={textOn(color)} textAnchor="middle" dominantBaseline="central" fontFamily="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
-              {label}
-            </text>
-          )}
-        </g>
-      )
+    case 'player':
+      return <Player R={R} color={color} kit={kit} label={piece.label ?? ''} />
+    case 'image': {
+      if (!image) return <rect x={-R} y={-R} width={2 * R} height={2 * R} fill="rgba(255,255,255,0.3)" stroke="#fff" strokeWidth={sw * 0.5} strokeDasharray={`${R * 0.2}`} />
+      const k = (R * 2.4) / Math.max(image.w, image.h)
+      const w = image.w * k, h = image.h * k
+      return <image href={image.src} x={-w / 2} y={-h / 2} width={w} height={h} />
     }
     case 'ball':
       return <Ball R={R} style={ball} />
