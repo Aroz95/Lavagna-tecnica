@@ -3,6 +3,7 @@ import { BoardSvg } from '../board/BoardSvg'
 import { newBoard } from '../model/factory'
 import type { SportId } from '../model/types'
 import { SPORTS } from '../sports/sports'
+import { t } from '../i18n'
 
 /** Griglia di scelta dello sport con anteprima del campo. */
 export function SportPicker({ value, onPick }: { value?: SportId; onPick: (id: SportId) => void }) {
@@ -14,7 +15,7 @@ export function SportPicker({ value, onPick }: { value?: SportId; onPick: (id: S
           <div className="sport-preview">
             <BoardSvg board={b} positions={{}} frameId={null} />
           </div>
-          <span>{s.name}</span>
+          <span>{t(s.name)}</span>
         </button>
       ))}
     </div>

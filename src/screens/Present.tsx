@@ -1,9 +1,12 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { t as T } from '../i18n'
 import { BoardSvg } from '../board/BoardSvg'
 import { stateAt, totalDuration } from '../model/anim'
 import { INTENSITY_LABEL, PHASE_LABEL, equipmentSummary, playersSummary } from '../model/session'
 import type { Board, Project } from '../model/types'
 import { Icon } from '../ui/ui'
+import { VideoList, VideoPlayer } from '../editor/Videos'
+import type { VideoLink } from '../model/types'
 
 const View3D = lazy(() => import('../three/View3D'))
 
@@ -31,6 +34,7 @@ export function Present({ project, start, onClose }: Props) {
   const [strokes, setStrokes] = useState<Stroke[]>([])
   const [chrome, setChrome] = useState(true)
   const [is3d, setIs3d] = useState(false)
+  const [video, setVideo] = useState<VideoLink | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const [portrait, setPortrait] = useState(false)
@@ -172,7 +176,7 @@ export function Present({ project, start, onClose }: Props) {
   const positions = anim ? anim.positions : frame.positions
   const frameId = anim ? board.frames[anim.frameIndex].id : frame.id
   const ex = raw.exercise ?? {}
-  const meta = [ex.phase && PHASE_LABEL[ex.phase], ex.duration ? `${ex.duration} min` : '', ex.intensity && `intensità ${INTENSITY_LABEL[ex.intensity].toLowerCase()}`].filter(Boolean).join(' · ')
+  const meta = [ex.phase && T(PHASE_LABEL[ex.phase]), ex.duration ? `${ex.duration} min` : '', ex.intensity && T('Intensità {v}', { v: T(INTENSITY_LABEL[ex.intensity]).toLowerCase() })].filter(Boolean).join(' · ')
   const noteRows: [string, string][] = (
     [
       ['Descrizione', raw.notes],
@@ -190,7 +194,7 @@ export function Present({ project, start, onClose }: Props) {
     <div className={`present ${chrome ? '' : 'bare'}`} ref={rootRef}>
       <div className="present-stage" ref={stageRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         {is3d ? (
-          <Suspense fallback={<div className="view3d-loading">Carico la vista 3D…</div>}>
+          <Suspense fallback={<div className="view3d-loading">{T('Carico la vista 3D…')}</div>}>
             <View3D
               board={raw}
               positions={positions}
@@ -214,43 +218,50 @@ export function Present({ project, start, onClose }: Props) {
           <strong>{bi + 1}/{project.boards.length} · {raw.name}</strong>
           {meta && <small>{meta}</small>}
         </div>
-        <button className="icon-btn" aria-label="Chiudi presentazione" onClick={() => onClose(bi)}><Icon name="close" /></button>
+        <button className="icon-btn" aria-label={T('Chiudi presentazione')} onClick={() => onClose(bi)}><Icon name="close" /></button>
       </div>
 
-      {notes && noteRows.length > 0 && (
+      {notes && (noteRows.length > 0 || !!raw.videos?.length) && (
         <aside className="present-notes" onPointerDown={(e) => e.stopPropagation()}>
           {noteRows.map(([k, v]) => (
             <div key={k}>
-              <h4>{k}</h4>
+              <h4>{T(k)}</h4>
               <p>{v}</p>
             </div>
           ))}
+          {!!raw.videos?.length && (
+            <div>
+              <h4>{T('Video')}</h4>
+              <VideoList videos={raw.videos} onPlay={setVideo} />
+            </div>
+          )}
         </aside>
       )}
 
+      {video && <VideoPlayer video={video} onClose={() => setVideo(null)} />}
       <div className="present-bar" onPointerDown={(e) => e.stopPropagation()}>
-        <button className="icon-btn" aria-label="Lavagna precedente" onClick={() => goBoard(bi - 1)} disabled={bi === 0}><Icon name="back" /></button>
+        <button className="icon-btn" aria-label={T('Lavagna precedente')} onClick={() => goBoard(bi - 1)} disabled={bi === 0}><Icon name="back" /></button>
         {board.frames.length > 1 && (
           <>
-            <button className="icon-btn" aria-label="Fotogramma precedente" onClick={() => step(-1)} disabled={playing || fi === 0}>‹</button>
-            <button className={`icon-btn play ${playing ? 'active' : ''}`} aria-label={playing ? 'Ferma' : 'Riproduci'} onClick={play}><Icon name={playing ? 'stop' : 'play'} /></button>
+            <button className="icon-btn" aria-label={T('Fotogramma precedente')} onClick={() => step(-1)} disabled={playing || fi === 0}>‹</button>
+            <button className={`icon-btn play ${playing ? 'active' : ''}`} aria-label={playing ? T('Ferma') : T('Riproduci')} onClick={play}><Icon name={playing ? 'stop' : 'play'} /></button>
             <span className="present-frame">{(anim ? anim.frameIndex : Math.min(fi, board.frames.length - 1)) + 1}/{board.frames.length}</span>
-            <button className="icon-btn" aria-label="Fotogramma successivo" onClick={() => step(1)} disabled={playing || fi >= board.frames.length - 1}>›</button>
+            <button className="icon-btn" aria-label={T('Fotogramma successivo')} onClick={() => step(1)} disabled={playing || fi >= board.frames.length - 1}>›</button>
           </>
         )}
         <span className="spacer" />
         <button className={`mode-btn ${is3d ? 'on' : ''}`} onClick={() => { setIs3d(!is3d); setPen(false); setStrokes([]) }}>{is3d ? '2D' : '3D'}</button>
-        <button disabled={is3d} className={`icon-btn ${pen ? 'active' : ''}`} aria-label="Penna" title="Penna" onClick={() => setPen(!pen)}><Icon name="edit" /></button>
+        <button disabled={is3d} className={`icon-btn ${pen ? 'active' : ''}`} aria-label={T('Penna')} title={T('Penna')} onClick={() => setPen(!pen)}><Icon name="edit" /></button>
         {pen && (
           <>
             {['#ffe066', '#ff5d5d', '#ffffff', '#4dabf7'].map((c) => (
-              <button key={c} className={`swatch ${penColor === c ? 'on' : ''}`} style={{ background: c }} aria-label={`Colore ${c}`} onClick={() => setPenColor(c)} />
+              <button key={c} className={`swatch ${penColor === c ? 'on' : ''}`} style={{ background: c }} aria-label={T('Colore {c}', { c })} onClick={() => setPenColor(c)} />
             ))}
-            <button className="icon-btn" aria-label="Cancella disegni" title="Cancella disegni" onClick={() => setStrokes([])}><Icon name="trash" /></button>
+            <button className="icon-btn" aria-label={T('Cancella disegni')} title={T('Cancella disegni')} onClick={() => setStrokes([])}><Icon name="trash" /></button>
           </>
         )}
-        <button className={`icon-btn ${notes ? 'active' : ''}`} aria-label="Note" title="Note" onClick={() => setNotes(!notes)} disabled={!noteRows.length}><Icon name="notes" /></button>
-        <button className="icon-btn" aria-label="Lavagna successiva" onClick={() => goBoard(bi + 1)} disabled={bi === project.boards.length - 1}>
+        <button className={`icon-btn ${notes ? 'active' : ''}`} aria-label={T('Note')} title={T('Note')} onClick={() => setNotes(!notes)} disabled={!noteRows.length && !raw.videos?.length}><Icon name="notes" /></button>
+        <button className="icon-btn" aria-label={T('Lavagna successiva')} onClick={() => goBoard(bi + 1)} disabled={bi === project.boards.length - 1}>
           <span style={{ display: 'inline-block', transform: 'scaleX(-1)' }}><Icon name="back" /></span>
         </button>
       </div>

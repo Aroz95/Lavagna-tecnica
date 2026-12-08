@@ -2,6 +2,7 @@ import type { jsPDF as JsPDF } from 'jspdf'
 import type { Board, Project } from '../model/types'
 import { INTENSITY_LABEL, PHASE_LABEL, equipmentSummary, formatDate, playersSummary, totalMinutes } from '../model/session'
 import { getSport } from '../sports/sports'
+import { t } from '../i18n'
 import { boardJpeg } from './render'
 
 export type PdfTemplate = 'session' | 'compact' | 'playbook' | 'exercise'
@@ -71,7 +72,7 @@ class Doc {
       this.pdf.setFont('helvetica', 'normal')
       this.pdf.setFontSize(8)
       this.pdf.setTextColor(...MUTED)
-      this.pdf.text(clean(`Lavagna Tattica · ${title}`), M, PH - 8)
+      this.pdf.text(clean(`${t('Lavagna Tattica')} · ${title}`), M, PH - 8)
       this.pdf.text(`${i} / ${n}`, PW - M, PH - 8, { align: 'right' })
     }
   }
@@ -85,23 +86,23 @@ interface FieldRow {
 function exerciseFields(b: Board): { short: FieldRow[]; long: FieldRow[] } {
   const ex = b.exercise ?? {}
   const short: FieldRow[] = [
-    { label: 'Giocatori', value: ex.players || playersSummary(b) },
-    { label: 'Spazio', value: ex.area ?? '' },
-    { label: 'Materiale', value: ex.equipment || equipmentSummary(b) },
+    { label: t('Giocatori'), value: ex.players || playersSummary(b) },
+    { label: t('Spazio'), value: ex.area ?? '' },
+    { label: t('Materiale'), value: ex.equipment || equipmentSummary(b) },
   ].filter((r) => r.value)
   const long: FieldRow[] = [
-    { label: 'Descrizione', value: b.notes },
-    { label: 'Obiettivi', value: ex.objectives ?? '' },
-    { label: 'Regole', value: ex.rules ?? '' },
-    { label: 'Punti chiave', value: ex.coaching ?? '' },
-    { label: 'Varianti e progressioni', value: ex.variants ?? '' },
+    { label: t('Descrizione'), value: b.notes },
+    { label: t('Obiettivi'), value: ex.objectives ?? '' },
+    { label: t('Regole'), value: ex.rules ?? '' },
+    { label: t('Punti chiave'), value: ex.coaching ?? '' },
+    { label: t('Varianti e progressioni'), value: ex.variants ?? '' },
   ].filter((r) => r.value.trim())
   return { short, long }
 }
 
 function metaLine(b: Board): string {
   const ex = b.exercise ?? {}
-  return [ex.phase && PHASE_LABEL[ex.phase], ex.duration ? `${ex.duration} min` : '', ex.intensity && `Intensità ${INTENSITY_LABEL[ex.intensity].toLowerCase()}`, getSport(b.sport, b.variant).variantName ?? getSport(b.sport).name]
+  return [ex.phase && t(PHASE_LABEL[ex.phase]), ex.duration ? `${ex.duration} min` : '', ex.intensity && t('Intensità {v}', { v: t(INTENSITY_LABEL[ex.intensity]).toLowerCase() }), t(getSport(b.sport, b.variant).variantName ?? getSport(b.sport).name)]
     .filter(Boolean)
     .join(' · ')
 }
@@ -143,6 +144,25 @@ function shortRow(d: Doc, rows: FieldRow[], x = M, width = CW) {
     d.measure(r.value, 9.5, colW - 4).forEach((line, k) => d.pdf.text(line, cx, d.y + 7.4 + k * 4.5))
   })
   d.y += h + 3
+}
+
+/** Elenco dei video collegati, come link cliccabili. */
+function videoRows(d: Doc, b: Board, x = M, width = CW) {
+  if (!b.videos?.length) return
+  d.ensure(10)
+  d.text(t('Video').toUpperCase(), 7.5, { bold: true, color: ACCENT, x, width })
+  d.y += 0.5
+  for (const v of b.videos) {
+    d.ensure(5)
+    d.pdf.setFont('helvetica', 'normal')
+    d.pdf.setFontSize(9.5)
+    d.pdf.setTextColor(31, 95, 191)
+    const label = clean(`${v.title} – ${v.url}`)
+    const line = d.pdf.splitTextToSize(label, width)[0]
+    d.pdf.textWithLink(line, x, d.y + 3.6, { url: v.url })
+    d.y += 4.8
+  }
+  d.y += 2
 }
 
 function longRows(d: Doc, rows: FieldRow[], x = M, width = CW) {
@@ -203,11 +223,11 @@ function sessionHeader(d: Doc, p: Project) {
   d.y += 1
   const l1 = [formatDate(se.date), se.time, se.place].filter(Boolean).join(' · ')
   const total = totalMinutes(p)
-  const l2 = [se.team, se.coach && `Allenatore: ${se.coach}`, `${p.boards.length} esercizi`, total ? `Durata totale ${total} min` : ''].filter(Boolean).join(' · ')
+  const l2 = [se.team, se.coach && t('Allenatore: {name}', { name: se.coach }), t('{n} esercizi', { n: p.boards.length }), total ? t('Durata totale {n} min', { n: total }) : ''].filter(Boolean).join(' · ')
   if (l1) d.text(l1, 10.5, { color: MUTED })
   d.text(l2, 10.5, { color: MUTED })
   d.y += 3
-  const box = [se.objectives && `Obiettivi: ${se.objectives}`, se.notes && `Note: ${se.notes}`].filter(Boolean).join('\n')
+  const box = [se.objectives && `${t('Obiettivi')}: ${se.objectives}`, se.notes && `${t('Note')}: ${se.notes}`].filter(Boolean).join('\n')
   if (box) {
     const lines = d.measure(box, 10, CW - 8)
     const h = lines.length * 4.8 + 6
@@ -239,6 +259,7 @@ async function fullExercise(d: Doc, n: number | null, b: Board, onImage: () => v
   const { short, long } = exerciseFields(b)
   shortRow(d, short)
   longRows(d, long)
+  videoRows(d, b)
   d.y += 4
 }
 
@@ -271,6 +292,7 @@ async function compactExercise(d: Doc, n: number, b: Board, onImage: () => void)
   }
   d.y = Math.max(d.y, y0 + ih) + 3
   longRows(d, rest)
+  videoRows(d, b)
   d.y += 3
 }
 
@@ -278,7 +300,7 @@ async function compactExercise(d: Doc, n: number, b: Board, onImage: () => void)
 export async function exportPdf(project: Project, template: PdfTemplate, boardIndex: number, onProgress?: (p: number) => void): Promise<Blob> {
   const { jsPDF } = await import('jspdf')
   const d = new Doc(new jsPDF({ unit: 'mm', format: 'a4', compress: true }))
-  d.pdf.setProperties({ title: project.name, creator: 'Lavagna Tattica' })
+  d.pdf.setProperties({ title: project.name, creator: t('Lavagna Tattica') })
 
   const boards = template === 'exercise' ? [project.boards[boardIndex]] : project.boards
   const totalImgs = boards.reduce((s, b) => s + (template === 'playbook' || template === 'exercise' ? (b.frames.length > 1 ? b.frames.length + (template === 'exercise' ? 1 : 0) : 1) : 1), 0)
@@ -293,7 +315,7 @@ export async function exportPdf(project: Project, template: PdfTemplate, boardIn
     }
   } else if (template === 'playbook') {
     d.text(project.name, 20, { bold: true })
-    d.text(`Playbook · ${boards.length} schemi`, 10.5, { color: MUTED })
+    d.text(t('Playbook · {n} schemi', { n: boards.length }), 10.5, { color: MUTED })
     d.y += 4
     for (let i = 0; i < boards.length; i++) {
       const b = boards[i]
@@ -317,7 +339,7 @@ export async function exportPdf(project: Project, template: PdfTemplate, boardIn
     await fullExercise(d, null, b, tick)
     if (b.frames.length > 1) {
       d.ensure(20)
-      d.text('SEQUENZA', 8, { bold: true, color: ACCENT })
+      d.text(t('Sequenza').toUpperCase(), 8, { bold: true, color: ACCENT })
       d.y += 1
       await sequence(d, b, tick)
     }

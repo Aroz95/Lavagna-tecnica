@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { BoardSvg } from '../board/BoardSvg'
 import { makeView } from '../board/view'
 import type { Board, FramePos } from '../model/types'
+import { t } from '../i18n'
 
 /** Dimensioni in pixel per l'export, mantenendo le proporzioni del campo. */
 export function exportSize(board: Board, longSide = 1600): { w: number; h: number } {
@@ -64,7 +65,7 @@ export function svgToImage(svg: string): Promise<HTMLImageElement> {
     }
     img.onerror = () => {
       URL.revokeObjectURL(url)
-      reject(new Error('Impossibile disegnare la lavagna'))
+      reject(new Error(t('Impossibile disegnare la lavagna')))
     }
     img.src = url
   })
@@ -91,5 +92,5 @@ export async function boardToPng(board: Board, frameIndex: number): Promise<Blob
   const ctx = canvas.getContext('2d')!
   const f = board.frames[frameIndex]
   await renderToCanvas(ctx, board, f.positions, f.id, w, h)
-  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Export non riuscito'))), 'image/png'))
+  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error(t('Export non riuscito')))), 'image/png'))
 }

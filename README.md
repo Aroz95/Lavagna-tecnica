@@ -29,6 +29,11 @@ App originale (React + TypeScript), impacchettata per Android con Capacitor.
   Camera libera (ruota, zoom, sposta con le dita) e inquadrature pronte: tribuna, dall'alto, dietro la porta, angolo.
   Le animazioni girano anche in 3D (corsa, orientamento verso il movimento, parabola della palla) ed esportabili
   come video MP4 con l'inquadratura scelta. Disponibile anche in presentazione.
+- **Video**: link YouTube/Vimeo collegati agli esercizi (anteprima, player, link nel PDF e in presentazione);
+  foto scattata o fotogramma scelto da un video come sfondo della lavagna, per analizzare situazioni reali;
+  video con commento vocale registrato mentre scorre l'animazione (2D o 3D).
+- **Lingue**: italiano, inglese, spagnolo, francese, tedesco, portoghese (automatica o a scelta).
+  Le traduzioni sono in `src/i18n/dicts.ts`, con chiave il testo italiano; un test verifica che non manchino.
 - **Sedute di allenamento**: scheda per ogni esercizio (fase, durata, intensità, giocatori, spazio, obiettivi,
   regole, punti chiave, varianti, materiale calcolato dagli attrezzi) e dati della seduta (data, ora, luogo,
   squadra, allenatore, obiettivi) con durata totale.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { t, useLang } from './i18n'
 import { Capacitor } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
 import { Editor } from './editor/Editor'
@@ -10,6 +11,7 @@ import type { Project, Roster } from './model/types'
 import { Toast } from './ui/ui'
 
 export default function App() {
+  useLang() // ridisegna tutto quando cambia la lingua
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [rosters, setRosters] = useState<Roster[]>([])
   const [openId, setOpenId] = useState<string | null>(null)
@@ -85,7 +87,7 @@ export default function App() {
     setProjects((list) => (list ?? []).some((x) => x.id === p.id) ? list!.map((x) => (x.id === p.id ? p : x)) : [p, ...(list ?? [])])
   }, [])
 
-  if (!projects) return <div className="loading">Caricamento…</div>
+  if (!projects) return <div className="loading">{t('Caricamento…')}</div>
 
   const open = projects.find((p) => p.id === openId)
   const shown = presenting && projects.find((p) => p.id === presenting.id)

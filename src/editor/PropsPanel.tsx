@@ -1,4 +1,5 @@
 import type { Board, Drawing, DrawingKind, Highlight, Piece } from '../model/types'
+import { t } from '../i18n'
 import { Icon, Swatches } from '../ui/ui'
 
 interface Props {
@@ -16,7 +17,7 @@ interface Props {
   onClose: () => void
 }
 
-const LINE_KINDS: { k: DrawingKind; label: string }[] = [
+export const LINE_KINDS: { k: DrawingKind; label: string }[] = [
   { k: 'pass', label: 'Passaggio' },
   { k: 'run', label: 'Movimento' },
   { k: 'dribble', label: 'Conduzione' },
@@ -51,27 +52,27 @@ export function PropsPanel({ board, selId, frameId, begin, live, commit, onDelet
                 <input className="num" value={piece.label ?? ''} maxLength={4} onFocus={begin} onChange={(e) => setPiece({ label: e.target.value }, false)} />
               </label>
               <label className="field-inline">
-                <span>Nome</span>
+                <span>{t('Nome')}</span>
                 <input className="name" value={piece.name ?? ''} maxLength={24} onFocus={begin} onChange={(e) => setPiece({ name: e.target.value || undefined }, false)} />
               </label>
             </>
           )}
           {(['ring', 'spot'] as Highlight[]).map((h) => (
             <button key={h} className={`chip ${piece.highlight === h ? 'on' : ''}`} onClick={() => setPiece({ highlight: piece.highlight === h ? undefined : h })}>
-              {h === 'ring' ? '◎ Alone' : '✦ Faro'}
+              {h === 'ring' ? '◎ ' + t('Alone') : '✦ ' + t('Faro')}
             </button>
           ))}
           <Swatches value={piece.color} onChange={(c) => setPiece({ color: c })} />
           {piece.color && (
-            <button className="chip" onClick={() => setPiece({ color: undefined })}>Colore squadra</button>
+            <button className="chip" onClick={() => setPiece({ color: undefined })}>{t('Colore squadra')}</button>
           )}
-          <div className="stepper" aria-label="Dimensione">
+          <div className="stepper" aria-label={t('Dimensione')}>
             <button onClick={() => setPiece({ size: Math.max(0.5, +(piece.size - 0.15).toFixed(2)) })}>−</button>
-            <span>Dim.</span>
+            <span>{t('Dim.')}</span>
             <button onClick={() => setPiece({ size: Math.min(2.5, +(piece.size + 0.15).toFixed(2)) })}>+</button>
           </div>
           {piece.kind !== 'player' && piece.kind !== 'ball' && piece.kind !== 'image' && (
-            <div className="stepper" aria-label="Rotazione">
+            <div className="stepper" aria-label={t('Rotazione')}>
               <button onClick={() => setPiece({ rotation: (piece.rotation - 15 + 360) % 360 })}><Icon name="rotl" size={18} /></button>
               <span>{Math.round(piece.rotation)}°</span>
               <button onClick={() => setPiece({ rotation: (piece.rotation + 15) % 360 })}><Icon name="rotr" size={18} /></button>
@@ -83,15 +84,15 @@ export function PropsPanel({ board, selId, frameId, begin, live, commit, onDelet
       {drawing && (
         <>
           {LINE_KINDS.some((l) => l.k === drawing.kind) && (
-            <select value={drawing.kind} onChange={(e) => setDrawing({ kind: e.target.value as DrawingKind })} aria-label="Tipo di linea">
+            <select value={drawing.kind} onChange={(e) => setDrawing({ kind: e.target.value as DrawingKind })} aria-label={t('Tipo di linea')}>
               {LINE_KINDS.map((l) => (
-                <option key={l.k} value={l.k}>{l.label}</option>
+                <option key={l.k} value={l.k}>{t(l.label)}</option>
               ))}
             </select>
           )}
           {(drawing.kind === 'text' || drawing.kind === 'rect' || drawing.kind === 'ellipse') && (
             <label className="field-inline grow">
-              <span>Testo</span>
+              <span>{t('Testo')}</span>
               <input
                 autoFocus={drawing.kind === 'text' && drawing.text === 'Testo'}
                 value={drawing.text ?? ''}
@@ -102,26 +103,26 @@ export function PropsPanel({ board, selId, frameId, begin, live, commit, onDelet
             </label>
           )}
           <Swatches value={drawing.color} onChange={(c) => setDrawing({ color: c })} />
-          <div className="stepper" aria-label="Spessore">
+          <div className="stepper" aria-label={t('Spessore')}>
             <button onClick={() => setDrawing({ width: Math.max(0.4, +(drawing.width - 0.2).toFixed(2)) })}>−</button>
-            <span>{drawing.kind === 'text' ? 'Dim.' : 'Spess.'}</span>
+            <span>{drawing.kind === 'text' ? t('Dim.') : t('Spess.')}</span>
             <button onClick={() => setDrawing({ width: Math.min(3, +(drawing.width + 0.2).toFixed(2)) })}>+</button>
           </div>
           {drawing.pieceIds && (
-            <button className={`chip ${drawing.dashed ? 'on' : ''}`} onClick={() => setDrawing({ dashed: !drawing.dashed })}>Tratteggio</button>
+            <button className={`chip ${drawing.dashed ? 'on' : ''}`} onClick={() => setDrawing({ dashed: !drawing.dashed })}>{t('Tratteggio')}</button>
           )}
           {LINE_KINDS.some((l) => l.k === drawing.kind) && (
             <>
-              <button className={`chip ${drawing.arrowStart ? 'on' : ''}`} onClick={() => setDrawing({ arrowStart: !drawing.arrowStart })}>◀ Punta</button>
-              <button className={`chip ${drawing.arrowEnd ? 'on' : ''}`} onClick={() => setDrawing({ arrowEnd: !drawing.arrowEnd })}>Punta ▶</button>
-              {drawing.ctrl && <button className="chip" onClick={() => setDrawing({ ctrl: undefined })}>Raddrizza</button>}
+              <button className={`chip ${drawing.arrowStart ? 'on' : ''}`} onClick={() => setDrawing({ arrowStart: !drawing.arrowStart })}>◀ {t('Punta')}</button>
+              <button className={`chip ${drawing.arrowEnd ? 'on' : ''}`} onClick={() => setDrawing({ arrowEnd: !drawing.arrowEnd })}>{t('Punta')} ▶</button>
+              {drawing.ctrl && <button className="chip" onClick={() => setDrawing({ ctrl: undefined })}>{t('Raddrizza')}</button>}
             </>
           )}
           {board.frames.length > 1 && (
             <button
               className={`chip ${drawing.frame === null ? 'on' : ''}`}
               onClick={() => setDrawing({ frame: drawing.frame === null ? frameId : null })}
-              title="Mostra il disegno in tutti i fotogrammi"
+              title={t('Mostra il disegno in tutti i fotogrammi')}
             >
               Tutti i fotogrammi
             </button>
@@ -130,9 +131,9 @@ export function PropsPanel({ board, selId, frameId, begin, live, commit, onDelet
       )}
 
       <div className="props-actions">
-        <button className="icon-btn" onClick={onDuplicate} aria-label="Duplica" title="Duplica"><Icon name="copy" size={20} /></button>
-        <button className="icon-btn danger" onClick={onDelete} aria-label="Elimina" title="Elimina"><Icon name="trash" size={20} /></button>
-        <button className="icon-btn" onClick={onClose} aria-label="Chiudi" title="Chiudi"><Icon name="check" size={20} /></button>
+        <button className="icon-btn" onClick={onDuplicate} aria-label={t('Duplica')} title={t('Duplica')}><Icon name="copy" size={20} /></button>
+        <button className="icon-btn danger" onClick={onDelete} aria-label={t('Elimina')} title={t('Elimina')}><Icon name="trash" size={20} /></button>
+        <button className="icon-btn" onClick={onClose} aria-label={t('Chiudi')} title={t('Chiudi')}><Icon name="check" size={20} /></button>
       </div>
     </div>
   )

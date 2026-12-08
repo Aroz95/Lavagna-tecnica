@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { t } from '../i18n'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Board, FramePos } from '../model/types'
 import { CAMERA_PRESETS, Scene3D, type CameraPreset } from './Scene3D'
@@ -49,7 +50,7 @@ export default function View3D({ board, positions, seg, frameId, compact }: Prop
     try {
       scene = new Scene3D(canvas)
     } catch {
-      setError('La grafica 3D non è disponibile su questo dispositivo.')
+      setError(t('La grafica 3D non è disponibile su questo dispositivo.'))
       return
     }
     sceneRef.current = scene
@@ -136,7 +137,7 @@ export default function View3D({ board, positions, seg, frameId, compact }: Prop
         <div className={`cam-presets ${compact ? 'compact' : ''}`}>
           {CAMERA_PRESETS.map((p) => (
             <button key={p.id} className={`chip ${preset === p.id ? 'on' : ''}`} onClick={() => applyPreset(p.id)}>
-              {p.label}
+              {t(p.label)}
             </button>
           ))}
         </div>

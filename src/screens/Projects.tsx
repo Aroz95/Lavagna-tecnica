@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LANGS, getLang, locale, setLang, t, type Lang } from '../i18n'
 import { BoardSvg } from '../board/BoardSvg'
 import { cloneProject, newProject } from '../model/factory'
 import { projectFromFile, projectToFile } from '../model/storage'
@@ -35,7 +36,7 @@ export function Projects({ projects, onOpen, onSave, onDelete, toast, rosters, o
       const p = projectFromFile(text)
       const fresh = cloneProject(p, p.name)
       onSave(fresh)
-      toast(`Importato “${fresh.name}”`)
+      toast(t('Importato “{name}”', { name: fresh.name }))
     } catch {
       toast('Il file scelto non è un progetto valido')
     }
@@ -45,20 +46,25 @@ export function Projects({ projects, onOpen, onSave, onDelete, toast, rosters, o
     <div className="projects">
       <header className="projects-head">
         <div>
-          <h1>Lavagna Tattica</h1>
-          <p className="muted">Esercizi, schemi e animazioni per allenatori</p>
+          <h1>{t('Lavagna Tattica')}</h1>
+          <p className="muted">{t('Esercizi, schemi e animazioni per allenatori')}</p>
         </div>
         <div className="row">
-          <button className="btn" onClick={() => setRosterOpen(true)}><Icon name="team" size={18} /> Rose</button>
-          <button className="btn" onClick={importFile}><Icon name="import" size={18} /> Importa</button>
-          <button className="btn primary" onClick={() => setCreating({ step: 'sport' })}><Icon name="plus" size={18} /> Nuovo</button>
+          <select className="lang-select" value={getLang()} onChange={(e) => setLang(e.target.value as Lang)} aria-label={t('Lingua')}>
+            {LANGS.map((l) => (
+              <option key={l.id} value={l.id}>🌐 {l.name}</option>
+            ))}
+          </select>
+          <button className="btn" onClick={() => setRosterOpen(true)}><Icon name="team" size={18} /> {t('Rose')}</button>
+          <button className="btn" onClick={importFile}><Icon name="import" size={18} /> {t('Importa')}</button>
+          <button className="btn primary" onClick={() => setCreating({ step: 'sport' })}><Icon name="plus" size={18} /> {t('Nuovo')}</button>
         </div>
       </header>
 
       {sorted.length === 0 && (
         <div className="empty">
-          <p>Nessun progetto. Crea il primo per iniziare.</p>
-          <button className="btn primary" onClick={() => setCreating({ step: 'sport' })}>Crea progetto</button>
+          <p>{t('Nessun progetto. Crea il primo per iniziare.')}</p>
+          <button className="btn primary" onClick={() => setCreating({ step: 'sport' })}>{t('Crea progetto')}</button>
         </div>
       )}
 
@@ -74,11 +80,11 @@ export function Projects({ projects, onOpen, onSave, onDelete, toast, rosters, o
                 <div className="project-meta">
                   <strong>{p.name}</strong>
                   <small>
-                    {getSport(b.sport).name} · {p.boards.length} {p.boards.length === 1 ? 'lavagna' : 'lavagne'} · {new Date(p.updatedAt).toLocaleDateString('it-IT')}
+                    {t(getSport(b.sport).name)} · {p.boards.length === 1 ? t('1 lavagna') : t('{n} lavagne', { n: p.boards.length })} · {new Date(p.updatedAt).toLocaleDateString(locale())}
                   </small>
                 </div>
               </button>
-              <button className="icon-btn more" aria-label="Opzioni progetto" onClick={() => setMenu(p)}><Icon name="more" /></button>
+              <button className="icon-btn more" aria-label={t('Opzioni progetto')} onClick={() => setMenu(p)}><Icon name="more" /></button>
             </article>
           )
         })}
@@ -86,15 +92,15 @@ export function Projects({ projects, onOpen, onSave, onDelete, toast, rosters, o
 
       {rosterOpen && <RostersSheet rosters={rosters} onRosters={onRosters} onClose={() => setRosterOpen(false)} toast={toast} />}
       {creating?.step === 'sport' && (
-        <Sheet title="Nuovo progetto – scegli lo sport" onClose={() => setCreating(null)} wide>
+        <Sheet title={t('Nuovo progetto – scegli lo sport')} onClose={() => setCreating(null)} wide>
           <SportPicker onPick={(id) => setCreating({ step: 'name', sport: id })} />
         </Sheet>
       )}
       {creating?.step === 'name' && (
         <TextPrompt
-          title="Nome del progetto"
-          initial={`${getSport(creating.sport).name} – ${new Date().toLocaleDateString('it-IT')}`}
-          confirm="Crea"
+          title={t('Nome del progetto')}
+          initial={`${t(getSport(creating.sport).name)} – ${new Date().toLocaleDateString(locale())}`}
+          confirm={t('Crea')}
           onClose={() => setCreating(null)}
           onSubmit={(name) => {
             const p = newProject(name, creating.sport)
@@ -106,10 +112,10 @@ export function Projects({ projects, onOpen, onSave, onDelete, toast, rosters, o
       {menu && (
         <Sheet title={menu.name} onClose={() => setMenu(null)}>
           <div className="export-list">
-            <button className="btn block" onClick={() => { onOpen(menu.id); setMenu(null) }}>Apri</button>
-            <button className="btn block" onClick={() => { onPresent(menu.id); setMenu(null) }}>Presenta</button>
-            <button className="btn block" onClick={() => { setRenaming(menu); setMenu(null) }}>Rinomina</button>
-            <button className="btn block" onClick={() => { onSave(cloneProject(menu, menu.name + ' (copia)')); setMenu(null) }}>Duplica</button>
+            <button className="btn block" onClick={() => { onOpen(menu.id); setMenu(null) }}>{t('Apri')}</button>
+            <button className="btn block" onClick={() => { onPresent(menu.id); setMenu(null) }}>{t('Presenta')}</button>
+            <button className="btn block" onClick={() => { setRenaming(menu); setMenu(null) }}>{t('Rinomina')}</button>
+            <button className="btn block" onClick={() => { onSave(cloneProject(menu, menu.name + ' (' + t('copia') + ')')); setMenu(null) }}>{t('Duplica')}</button>
             <button
               className="btn block"
               onClick={async () => {
@@ -120,15 +126,15 @@ export function Projects({ projects, onOpen, onSave, onDelete, toast, rosters, o
                 } catch { /* condivisione annullata */ }
               }}
             >
-              Esporta file
+              {t('Esporta file')}
             </button>
-            <button className="btn block danger" onClick={() => { setDeleting(menu); setMenu(null) }}>Elimina</button>
+            <button className="btn block danger" onClick={() => { setDeleting(menu); setMenu(null) }}>{t('Elimina')}</button>
           </div>
         </Sheet>
       )}
-      {renaming && <TextPrompt title="Rinomina progetto" initial={renaming.name} onClose={() => setRenaming(null)} onSubmit={(v) => onSave({ ...renaming, name: v, updatedAt: Date.now() })} />}
+      {renaming && <TextPrompt title={t('Rinomina progetto')} initial={renaming.name} onClose={() => setRenaming(null)} onSubmit={(v) => onSave({ ...renaming, name: v, updatedAt: Date.now() })} />}
       {deleting && (
-        <Confirm title="Eliminare il progetto?" message={`“${deleting.name}” e tutte le sue lavagne verranno eliminati definitivamente.`} confirm="Elimina" danger onClose={() => setDeleting(null)} onYes={() => onDelete(deleting.id)} />
+        <Confirm title={t('Eliminare il progetto?')} message={t('“{name}” e tutte le sue lavagne verranno eliminati definitivamente.', { name: deleting.name })} confirm={t('Elimina')} danger onClose={() => setDeleting(null)} onYes={() => onDelete(deleting.id)} />
       )}
     </div>
   )

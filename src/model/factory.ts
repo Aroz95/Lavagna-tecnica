@@ -1,5 +1,6 @@
 import { getSport } from '../sports/sports'
 import { defaultKits } from './storage'
+import { t } from '../i18n'
 import type { Board, Drawing, DrawingKind, Frame, Piece, PieceKind, Project, Pt, Roster, SportId, Team } from './types'
 
 export function uid(prefix = ''): string {
@@ -22,7 +23,7 @@ export function newFrame(positions: Frame['positions'] = {}, duration = DEFAULT_
 export function newBoard(sport: SportId, name?: string): Board {
   return {
     id: uid('b'),
-    name: name ?? getSport(sport).name,
+    name: name ?? t(getSport(sport).name),
     sport,
     view: 'full',
     orientation: 'auto',

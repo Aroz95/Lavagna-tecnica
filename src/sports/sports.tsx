@@ -397,7 +397,7 @@ const gaa: SportDef = {
 
 // ---------------------------------------------------------------- pallavolo
 const volleyball: SportDef = {
-  id: 'volleyball', name: 'Pallavolo', emoji: '🏐',
+  id: 'volleyball', name: 'Pallavolo', emoji: '🏐', variantName: 'Indoor',
   colors: { goal: '#1b1b1b' },
   L: 18, W: 9, margin: 3, surface: '#e07b39', surround: '#2c6aa8',
   lw: 0.05, u: 0.36, ball: 'volley',

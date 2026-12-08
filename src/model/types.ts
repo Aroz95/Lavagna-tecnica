@@ -157,6 +157,8 @@ export interface Board {
   background?: Background | null
   /** scheda dell'esercizio (pianificazione seduta) */
   exercise?: ExerciseInfo
+  /** video collegati (YouTube, Vimeo o altri link) */
+  videos?: VideoLink[]
   pieces: Piece[]
   drawings: Drawing[]
   frames: Frame[]
@@ -214,4 +216,10 @@ export interface Roster {
   kit: Kit
   players: RosterPlayer[]
   updatedAt: number
+}
+
+export interface VideoLink {
+  id: string
+  url: string
+  title: string
 }

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { t } from '../i18n'
 import { BoardSvg } from '../board/BoardSvg'
 import { PieceGlyph } from '../board/PieceGlyph'
 import { applyFormation, applyRoster, newBoard, teamPlayers, uid } from '../model/factory'
@@ -9,7 +10,7 @@ import { Confirm, Icon, Segmented, Sheet, Swatches } from '../ui/ui'
 
 // ------------------------------------------------------------ editor della divisa
 
-const PATTERNS: { value: KitPattern; label: string }[] = [
+export const PATTERNS: { value: KitPattern; label: string }[] = [
   { value: 'plain', label: 'Tinta unita' },
   { value: 'stripes', label: 'Righe' },
   { value: 'hoops', label: 'Strisce' },
@@ -36,22 +37,22 @@ export function KitEditor({ color, kit, onColor, onKit }: { color: string; kit: 
       </div>
       {onColor && (
         <div className="kit-row">
-          <span>Colore</span>
+          <span>{t('Colore')}</span>
           <Swatches value={color} onChange={onColor} />
         </div>
       )}
       <div className="kit-row">
-        <span>Fantasia</span>
+        <span>{t('Fantasia')}</span>
         <div className="patterns">
           {PATTERNS.map((p) => (
-            <button key={p.value} type="button" className={`pattern ${kit.pattern === p.value ? 'on' : ''}`} onClick={() => onKit({ ...kit, pattern: p.value })} title={p.label} aria-label={p.label}>
+            <button key={p.value} type="button" className={`pattern ${kit.pattern === p.value ? 'on' : ''}`} onClick={() => onKit({ ...kit, pattern: p.value })} title={t(p.label)} aria-label={t(p.label)}>
               <KitPreview color={color} kit={{ ...kit, pattern: p.value }} label="" size={34} />
             </button>
           ))}
         </div>
       </div>
       <div className="kit-row">
-        <span>2° colore</span>
+        <span>{t('2° colore')}</span>
         <Swatches value={kit.secondary} onChange={(c) => onKit({ ...kit, secondary: c })} />
       </div>
     </div>
@@ -77,22 +78,22 @@ export function FormationsSheet({ board, frameId, rosters, onCommit, onClose }: 
   )
 
   return (
-    <Sheet title="Formazioni" onClose={onClose} wide>
+    <Sheet title={t('Formazioni')} onClose={onClose} wide>
       <div className="row space">
         <Segmented<'A' | 'B'> value={team} onChange={setTeam} options={[{ value: 'A', label: 'Squadra A' }, { value: 'B', label: 'Squadra B' }]} />
         {rosters.length > 0 && (
-          <select value={rosterId} onChange={(e) => setRosterId(e.target.value)} aria-label="Rosa da usare per i nuovi giocatori">
-            <option value="">Numeri automatici</option>
+          <select value={rosterId} onChange={(e) => setRosterId(e.target.value)} aria-label={t('Rosa da usare per i nuovi giocatori')}>
+            <option value="">{t('Numeri automatici')}</option>
             {rosters.map((r) => (
-              <option key={r.id} value={r.id}>Rosa: {r.name}</option>
+              <option key={r.id} value={r.id}>{t('Rosa: {name}', { name: r.name })}</option>
             ))}
           </select>
         )}
       </div>
       <p className="muted small">
         {count > 0
-          ? `I ${count} giocatori della squadra ${team} si spostano nelle nuove posizioni (in ordine di numero) nel fotogramma corrente.`
-          : `La squadra ${team} non ha ancora giocatori: verranno creati.`}
+          ? t('I {n} giocatori della squadra {team} si spostano nelle nuove posizioni (in ordine di numero) nel fotogramma corrente.', { n: count, team })
+          : t('La squadra {team} non ha ancora giocatori: verranno creati.', { team })}
       </p>
       <div className="formation-grid">
         {previews.map(({ fm, b }) => (
@@ -109,7 +110,7 @@ export function FormationsSheet({ board, frameId, rosters, onCommit, onClose }: 
             <div className="sport-preview">
               <BoardSvg board={b} positions={b.frames[0].positions} frameId={null} />
             </div>
-            <span>{fm.name}</span>
+            <span>{t(fm.name)}</span>
           </button>
         ))}
       </div>
@@ -143,25 +144,25 @@ export function RostersSheet({ rosters, onRosters, board, onCommit, onClose, toa
   if (editing) return <RosterEditor roster={editing} onSave={save} onCancel={() => setEditing(null)} />
 
   return (
-    <Sheet title="Rose giocatori" onClose={onClose}>
-      <p className="muted small">Le rose sono salvate sul dispositivo e si usano in tutti i progetti: colori, divisa, numeri e nomi.</p>
-      {rosters.length === 0 && <p className="muted">Nessuna rosa salvata.</p>}
+    <Sheet title={t('Rose giocatori')} onClose={onClose}>
+      <p className="muted small">{t('Le rose sono salvate sul dispositivo e si usano in tutti i progetti: colori, divisa, numeri e nomi.')}</p>
+      {rosters.length === 0 && <p className="muted">{t('Nessuna rosa salvata.')}</p>}
       <ul className="list">
         {rosters.map((r) => (
           <li key={r.id}>
             <KitPreview color={r.color} kit={r.kit} size={36} />
             <button className="list-main" onClick={() => setEditing(structuredClone(r))}>
               <strong>{r.name}</strong>
-              <small>{r.players.length} giocatori</small>
+              <small>{r.players.length} {t('giocatori')}</small>
             </button>
             <div className="list-actions">
               {board && onCommit && (
                 <>
-                  <button className="chip" onClick={() => { onCommit(applyRoster(board, 'A', r)); toast(`“${r.name}” applicata alla squadra A`) }}>→ A</button>
-                  <button className="chip" onClick={() => { onCommit(applyRoster(board, 'B', r)); toast(`“${r.name}” applicata alla squadra B`) }}>→ B</button>
+                  <button className="chip" onClick={() => { onCommit(applyRoster(board, 'A', r)); toast(t('“{name}” applicata alla squadra {team}', { name: r.name, team: 'A' })) }}>→ A</button>
+                  <button className="chip" onClick={() => { onCommit(applyRoster(board, 'B', r)); toast(t('“{name}” applicata alla squadra {team}', { name: r.name, team: 'B' })) }}>→ B</button>
                 </>
               )}
-              <button className="icon-btn danger" aria-label="Elimina rosa" onClick={() => setDeleting(r)}><Icon name="trash" size={18} /></button>
+              <button className="icon-btn danger" aria-label={t('Elimina rosa')} onClick={() => setDeleting(r)}><Icon name="trash" size={18} /></button>
             </div>
           </li>
         ))}
@@ -169,19 +170,19 @@ export function RostersSheet({ rosters, onRosters, board, onCommit, onClose, toa
       <div className="row">
         <button
           className="btn primary"
-          onClick={() => setEditing({ id: uid('r'), name: 'Nuova rosa', color: '#d62828', kit: { ...DEFAULT_KIT, style: 'shirt' }, players: Array.from({ length: 11 }, (_, i) => ({ number: String(i + 1), name: '' })), updatedAt: Date.now() })}
+          onClick={() => setEditing({ id: uid('r'), name: t('Nuova rosa'), color: '#d62828', kit: { ...DEFAULT_KIT, style: 'shirt' }, players: Array.from({ length: 11 }, (_, i) => ({ number: String(i + 1), name: '' })), updatedAt: Date.now() })}
         >
-          <Icon name="plus" size={18} /> Nuova rosa
+          <Icon name="plus" size={18} /> {t('Nuova rosa')}
         </button>
         {board && teamPlayers(board, 'A').length > 0 && (
-          <button className="btn" onClick={() => setEditing(rosterFromTeam(board, 'A', 'Squadra A'))}>Crea dalla squadra A</button>
+          <button className="btn" onClick={() => setEditing(rosterFromTeam(board, 'A', t('Squadra A')))}>{t('Crea dalla squadra A')}</button>
         )}
         {board && teamPlayers(board, 'B').length > 0 && (
-          <button className="btn" onClick={() => setEditing(rosterFromTeam(board, 'B', 'Squadra B'))}>Crea dalla squadra B</button>
+          <button className="btn" onClick={() => setEditing(rosterFromTeam(board, 'B', t('Squadra B')))}>{t('Crea dalla squadra B')}</button>
         )}
       </div>
       {deleting && (
-        <Confirm title="Eliminare la rosa?" message={`“${deleting.name}” verrà eliminata. Le lavagne già create non cambiano.`} confirm="Elimina" danger onClose={() => setDeleting(null)} onYes={() => onRosters(rosters.filter((x) => x.id !== deleting.id))} />
+        <Confirm title={t('Eliminare la rosa?')} message={t('“{name}” verrà eliminata. Le lavagne già create non cambiano.', { name: deleting.name })} confirm={t('Elimina')} danger onClose={() => setDeleting(null)} onYes={() => onRosters(rosters.filter((x) => x.id !== deleting.id))} />
       )}
     </Sheet>
   )
@@ -191,19 +192,19 @@ function RosterEditor({ roster, onSave, onCancel }: { roster: Roster; onSave: (r
   const [r, setR] = useState(roster)
   const setPlayer = (i: number, patch: Partial<RosterPlayer>) => setR({ ...r, players: r.players.map((p, j) => (j === i ? { ...p, ...patch } : p)) })
   return (
-    <Sheet title="Modifica rosa" onClose={onCancel}>
+    <Sheet title={t('Modifica rosa')} onClose={onCancel}>
       <div className="form">
         <label className="field-inline grow">
-          <span>Nome</span>
+          <span>{t('Nome')}</span>
           <input value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} maxLength={40} />
         </label>
         <KitEditor color={r.color} kit={r.kit} onColor={(c) => setR({ ...r, color: c })} onKit={(k) => setR({ ...r, kit: k })} />
         <div className="roster-list">
           {r.players.map((p, i) => (
             <div key={i} className="roster-row">
-              <input className="num" value={p.number} onChange={(e) => setPlayer(i, { number: e.target.value.slice(0, 3) })} aria-label="Numero" inputMode="numeric" />
-              <input value={p.name} onChange={(e) => setPlayer(i, { name: e.target.value })} placeholder="Nome" aria-label="Nome" maxLength={24} />
-              <button className="icon-btn" aria-label="Rimuovi" onClick={() => setR({ ...r, players: r.players.filter((_, j) => j !== i) })}><Icon name="close" size={18} /></button>
+              <input className="num" value={p.number} onChange={(e) => setPlayer(i, { number: e.target.value.slice(0, 3) })} aria-label={t('Numero')} inputMode="numeric" />
+              <input value={p.name} onChange={(e) => setPlayer(i, { name: e.target.value })} placeholder={t('Nome')} aria-label={t('Nome')} maxLength={24} />
+              <button className="icon-btn" aria-label={t('Rimuovi')} onClick={() => setR({ ...r, players: r.players.filter((_, j) => j !== i) })}><Icon name="close" size={18} /></button>
             </div>
           ))}
           <button
@@ -213,12 +214,12 @@ function RosterEditor({ roster, onSave, onCancel }: { roster: Roster; onSave: (r
               setR({ ...r, players: [...r.players, { number: String(nums.length ? Math.max(...nums) + 1 : 1), name: '' }] })
             }}
           >
-            <Icon name="plus" size={18} /> Giocatore
+            <Icon name="plus" size={18} /> {t('Giocatore')}
           </button>
         </div>
         <div className="row end">
-          <button className="btn" onClick={onCancel}>Annulla</button>
-          <button className="btn primary" onClick={() => onSave(r)} disabled={!r.name.trim()}>Salva rosa</button>
+          <button className="btn" onClick={onCancel}>{t('Annulla')}</button>
+          <button className="btn primary" onClick={() => onSave(r)} disabled={!r.name.trim()}>{t('Salva rosa')}</button>
         </div>
       </div>
     </Sheet>

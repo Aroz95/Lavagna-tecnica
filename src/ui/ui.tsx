@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { t } from '../i18n'
 
 const P: Record<string, string> = {
   back: 'M15 5l-7 7 7 7',
@@ -37,7 +38,7 @@ export function Icon({ name, size = 22 }: { name: keyof typeof P | string; size?
 
 export function IconButton({ icon, label, onClick, disabled, active, className }: { icon: string; label: string; onClick?: () => void; disabled?: boolean; active?: boolean; className?: string }) {
   return (
-    <button type="button" className={`icon-btn ${active ? 'active' : ''} ${className ?? ''}`} onClick={onClick} disabled={disabled} aria-label={label} title={label}>
+    <button type="button" className={`icon-btn ${active ? 'active' : ''} ${className ?? ''}`} onClick={onClick} disabled={disabled} aria-label={t(label)} title={t(label)}>
       <Icon name={icon} />
     </button>
   )
@@ -51,10 +52,10 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
   }, [onClose])
   return (
     <div className="sheet-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`sheet ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`sheet ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={t(title)}>
         <div className="sheet-head">
-          <h2>{title}</h2>
-          <IconButton icon="close" label="Chiudi" onClick={onClose} />
+          <h2>{t(title)}</h2>
+          <IconButton icon="close" label={t('Chiudi')} onClick={onClose} />
         </div>
         <div className="sheet-body">{children}</div>
       </div>
@@ -78,13 +79,13 @@ export function TextPrompt({ title, initial, placeholder, confirm = 'OK', onSubm
     <Sheet title={title} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); submit() }} className="prompt">
         {multiline ? (
-          <textarea ref={ref} value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} rows={3} />
+          <textarea ref={ref} value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder && t(placeholder)} rows={3} />
         ) : (
-          <input ref={ref} value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} maxLength={80} />
+          <input ref={ref} value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder && t(placeholder)} maxLength={80} />
         )}
         <div className="row end">
-          <button type="button" className="btn" onClick={onClose}>Annulla</button>
-          <button type="submit" className="btn primary" disabled={!v.trim()}>{confirm}</button>
+          <button type="button" className="btn" onClick={onClose}>{t('Annulla')}</button>
+          <button type="submit" className="btn primary" disabled={!v.trim()}>{t(confirm)}</button>
         </div>
       </form>
     </Sheet>
@@ -94,10 +95,10 @@ export function TextPrompt({ title, initial, placeholder, confirm = 'OK', onSubm
 export function Confirm({ title, message, confirm, danger, onYes, onClose }: { title: string; message: string; confirm: string; danger?: boolean; onYes: () => void; onClose: () => void }) {
   return (
     <Sheet title={title} onClose={onClose}>
-      <p className="muted">{message}</p>
+      <p className="muted">{t(message)}</p>
       <div className="row end">
-        <button className="btn" onClick={onClose}>Annulla</button>
-        <button className={`btn ${danger ? 'danger' : 'primary'}`} onClick={() => { onYes(); onClose() }}>{confirm}</button>
+        <button className="btn" onClick={onClose}>{t('Annulla')}</button>
+        <button className={`btn ${danger ? 'danger' : 'primary'}`} onClick={() => { onYes(); onClose() }}>{t(confirm)}</button>
       </div>
     </Sheet>
   )
@@ -108,7 +109,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
     <div className="segmented" role="radiogroup">
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={o.value === value} className={o.value === value ? 'on' : ''} onClick={() => onChange(o.value)}>
-          {o.label}
+          {t(o.label)}
         </button>
       ))}
     </div>
@@ -121,7 +122,7 @@ export function Swatches({ value, onChange, colors = SWATCHES }: { value?: strin
   return (
     <div className="swatches">
       {colors.map((c) => (
-        <button key={c} type="button" className={`swatch ${value?.toLowerCase() === c ? 'on' : ''}`} style={{ background: c }} onClick={() => onChange(c)} aria-label={`Colore ${c}`} />
+        <button key={c} type="button" className={`swatch ${value?.toLowerCase() === c ? 'on' : ''}`} style={{ background: c }} onClick={() => onChange(c)} aria-label={t('Colore {c}', { c })} />
       ))}
     </div>
   )
@@ -129,5 +130,5 @@ export function Swatches({ value, onChange, colors = SWATCHES }: { value?: strin
 
 export function Toast({ text }: { text: string | null }) {
   if (!text) return null
-  return <div className="toast" role="status">{text}</div>
+  return <div className="toast" role="status">{t(text)}</div>
 }
